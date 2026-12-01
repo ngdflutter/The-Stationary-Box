@@ -1,0 +1,1 @@
+ /Volumes/Work/Flutter/ngdclients-stationary_box-e0feb12ec4fe/lib/l10n/app_localizations_en.dart /Volumes/Work/Flutter/ngdclients-stationary_box-e0feb12ec4fe/lib/l10n/app_localizations.dart:  /Volumes/Work/Flutter/ngdclients-stationary_box-e0feb12ec4fe/l10n.yaml /Volumes/Work/Flutter/ngdclients-stationary_box-e0feb12ec4fe/lib/l10n/app_en.arb
