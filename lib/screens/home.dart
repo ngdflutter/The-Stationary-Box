@@ -193,214 +193,296 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
             app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
             key: _scaffoldKey,
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xfff7f5f2),
             appBar: buildAppBar(statusBarHeight, context),
             drawer: MainDrawer(),
-            body: Stack(
-              children: [
-                RefreshIndicator(
+          body: buildModernHomeBody(context),
+      ),
+      ),
+    );
+  }
+
+  Widget buildModernHomeBody(BuildContext context) {
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: MyTheme.accent_color,
+          backgroundColor: Colors.white,
+          onRefresh: _onRefresh,
+          child: CustomScrollView(
+            controller: _mainScrollController,
+            physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics()),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 0),
+                  child: _buildHomeIntro(context),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 0),
+                  child: buildHomeCarouselSlider(context),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(4.w, 2.2.h, 4.w, 0),
+                  child: buildModernMenuRow(context),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(
+                  context,
+                  title: 'Explore categories',
+                  action: 'View all',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => CategoryList(
+                            is_base_category: true,
+                          ))),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 1.h),
+                  child: buildModernCategoryRail(context),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(
+                  context,
+                  title: AppLocalizations.of(context)!
+                      .home_screen_featured_products,
+                  action: 'View all',
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => Filter(
+                            selected_filter: 'product',
+                          ))),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 1.h, bottom: 12.h),
+                  child: buildHomeFeaturedProducts(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: buildProductLoadingContainer(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHomeIntro(BuildContext context) {
+    final name = user_name.$.trim();
+    return Container(
+      padding: EdgeInsets.fromLTRB(5.w, 2.5.h, 5.w, 2.2.h),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xfffff4ec), Color(0xffffffff)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xffd9c8bd).withOpacity(.28),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name.isEmpty ? 'Welcome back' : 'Welcome, $name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: MyTheme.font_grey,
+                    fontSize: 19.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(Icons.auto_awesome_rounded,
+                  color: MyTheme.accent_color, size: 6.w),
+            ],
+          ),
+          SizedBox(height: .5.h),
+          Text(
+            'Find something useful today',
+            style: TextStyle(
+              color: MyTheme.medium_grey,
+              fontSize: 12.5.sp,
+            ),
+          ),
+          SizedBox(height: 2.h),
+          GestureDetector(
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => Filter())),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.6.h),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: MyTheme.light_grey),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded,
+                      color: MyTheme.medium_grey, size: 5.5.w),
+                  SizedBox(width: 2.5.w),
+                  Text(
+                    'Search products, brands or categories',
+                    style: TextStyle(
+                        color: MyTheme.medium_grey, fontSize: 12.sp),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(BuildContext context,
+      {required String title, required String action, VoidCallback? onTap}) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(4.w, 2.5.h, 4.w, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: MyTheme.font_grey,
+                fontSize: 18.sp,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (onTap != null)
+            GestureDetector(
+              onTap: onTap,
+              child: Text(
+                action,
+                style: TextStyle(
                   color: MyTheme.accent_color,
-                  backgroundColor: Colors.white,
-                  onRefresh: _onRefresh,
-                  displacement: 0,
-                  child: CustomScrollView(
-                    controller: _mainScrollController,
-                    physics: const BouncingScrollPhysics(
-                        parent: AlwaysScrollableScrollPhysics()),
-                    slivers: <Widget>[
-                      SliverList(
-                        delegate: SliverChildListDelegate([
-                          AppConfig.purchase_code == ""
-                              ? Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    8.0,
-                                    16.0,
-                                    8.0,
-                                    0.0,
-                                  ),
-                                  child: Container(
-                                    height: 140,
-                                    color: Colors.black,
-                                    child: Stack(
-                                      children: [
-                                        Positioned(
-                                            left: 20,
-                                            top: 0,
-                                            child: AnimatedBuilder(
-                                                animation:
-                                                    pirated_logo_animation!,
-                                                builder: (context, child) {
-                                                  return Image.asset(
-                                                    "assets/pirated_square.png",
-                                                    height:
-                                                        pirated_logo_animation!
-                                                            .value,
-                                                    color: Colors.white,
-                                                  );
-                                                })),
-                                        Center(
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(
-                                                top: 24.0, left: 24, right: 24),
-                                            child: Text(
-                                              "This is a pirated app. Do not use this. It may have security issues.",
-                                              style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 18),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : Container(),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              8.0,
-                              16.0,
-                              8.0,
-                              0.0,
-                            ),
-                            child: buildHomeCarouselSlider(context),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              8.0,
-                              16.0,
-                              8.0,
-                              0.0,
-                            ),
-                            child: buildHomeMenuRow(context),
-                          ),
-                        ]),
-                      ),
-                      // SliverList(
-                      //   delegate: SliverChildListDelegate([
-                      //     Padding(
-                      //       padding: const EdgeInsets.fromLTRB(
-                      //         16.0,
-                      //         16.0,
-                      //         16.0,
-                      //         0.0,
-                      //       ),
-                      //       child: Column(
-                      //         crossAxisAlignment: CrossAxisAlignment.start,
-                      //         children: [
-                      //           Text(
-                      //            "Categories",
-                      //             style: TextStyle(
-                      //               fontSize: 16,
-                      //             ),
-                      //           ),
-                      //         ],
-                      //       ),
-                      //     ),
-                      //   ]),
-                      // ),
-                      SliverList(
-                        delegate: SliverChildListDelegate([
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              16.0,
-                              16.0,
-                              16.0,
-                              0.0,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "All Categories",
-                                  style: TextStyle(fontSize: 20),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SingleChildScrollView(
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    4.0,
-                                    16.0,
-                                    8.0,
-                                    0.0,
-                                  ),
-                                  child: buildHomeCategoriesgride(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            height: 20,
-                          )
-                        ]),
-                      ),
-                      // SliverToBoxAdapter(
-                      //   child: Padding(
-                      //     padding: const EdgeInsets.fromLTRB(
-                      //       16.0,
-                      //       16.0,
-                      //       0.0,
-                      //       0.0,
-                      //     ),
-                      //     child: SizedBox(
-                      //       height: 160,
-                      //       child: buildHomeFeaturedCategories(context),
-                      //       //child:  buildCategoryList(),
-                      //     ),
-                      //   ),
-                      // ),
-                      SliverList(
-                        delegate: SliverChildListDelegate([
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              16.0,
-                              16.0,
-                              16.0,
-                              0.0,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppLocalizations.of(context)!
-                                      .home_screen_featured_products,
-                                  style: TextStyle(fontSize: 20),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SingleChildScrollView(
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    4.0,
-                                    16.0,
-                                    8.0,
-                                    0.0,
-                                  ),
-                                  child: buildHomeFeaturedProducts(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            height: 80,
-                          )
-                        ]),
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildModernCategoryRail(BuildContext context) {
+    if (_isCategoryInitial && _featuredCategoryList.isEmpty) {
+      return GridView.builder(
+        itemCount: 6,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.symmetric(horizontal: 3.w),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 1.5.w,
+          mainAxisSpacing: .8.h,
+          childAspectRatio: .70,
+        ),
+        itemBuilder: (_, __) => ShimmerHelper().buildBasicShimmer(),
+      );
+    }
+
+    if (_featuredCategoryList.isEmpty) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: 3.h),
+        child: Center(
+          child: Text(
+            AppLocalizations.of(context)!.home_screen_no_category_found,
+            style: TextStyle(color: MyTheme.medium_grey, fontSize: 13.sp),
+          ),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      itemCount: _featuredCategoryList.length,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.symmetric(horizontal: 3.w),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 1.5.w,
+        mainAxisSpacing: .8.h,
+        childAspectRatio: .70,
+      ),
+      itemBuilder: (context, index) {
+        final category = _featuredCategoryList[index];
+        return GestureDetector(
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => CategoryProducts(
+                    category_id: category.id,
+                    category_name: category.name,
+                  ))),
+          child: Column(
+            children: [
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: MyTheme.light_grey, width: .5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
+                  child: FadeInImage.assetNetwork(
+                    placeholder: 'assets/placeholder.png',
+                    image: AppConfig.BASE_PATH + category.banner,
+                    fit: BoxFit.contain,
+                    imageErrorBuilder: (context, error, stackTrace) =>
+                        Image.asset('assets/placeholder.png',
+                            fit: BoxFit.contain),
+                  ),
                 ),
-                Align(
-                    alignment: Alignment.center,
-                    child: buildProductLoadingContainer())
-              ],
-            )),
-      ),
+              ),
+              SizedBox(height: .8.h),
+              Text(
+                category.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: MyTheme.font_grey,
+                  fontSize: 12.5.sp,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -653,6 +735,88 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     }
   }
 
+  Widget buildModernMenuRow(BuildContext context) {
+    final shortcuts = <Map<String, dynamic>>[
+      {
+        'label': 'Categories',
+        'asset': 'assets/top_categories.png',
+        'onTap': () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => CategoryList(
+                  is_base_category: true,
+                ))),
+      },
+      {
+        'label': 'Products',
+        'asset': 'assets/brands.png',
+        'onTap': () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => Filter(selected_filter: 'product'))),
+      },
+      {
+        'label': 'My orders',
+        'asset': 'assets/top_sellers.png',
+        'onTap': () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => OrderList(from_checkout: false))),
+      },
+      {
+        'label': 'WhatsApp',
+        'asset': 'assets/whatsappicon.png',
+        'onTap': () => launch(
+            'https://wa.me/919099003535?text=Hello,How can i help you?'),
+      },
+    ];
+
+    return Row(
+      children: shortcuts.map((shortcut) {
+        return Expanded(
+          child: GestureDetector(
+            onTap: shortcut['onTap'] as VoidCallback,
+            child: Container(
+              margin: EdgeInsets.only(right: 2.w),
+              padding: EdgeInsets.symmetric(vertical: 1.5.h),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: MyTheme.light_grey),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(.04),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 13.w,
+                    height: 13.w,
+                    padding: EdgeInsets.all(3.w),
+                    decoration: const BoxDecoration(
+                      color: Color(0xfffff5f1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Image.asset(shortcut['asset'] as String),
+                  ),
+                  SizedBox(height: .8.h),
+                  Text(
+                    shortcut['label'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: MyTheme.font_grey,
+                      fontSize: 11.5.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   buildHomeMenuRow(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -865,8 +1029,10 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
         ),
       );
     } else if (_carouselImageList.length > 0) {
-      return CarouselSlider(
-        options: CarouselOptions(
+      return Column(
+        children: [
+          CarouselSlider(
+            options: CarouselOptions(
             aspectRatio: 2.67,
             viewportFraction: 1,
             initialPage: 0,
@@ -883,50 +1049,43 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                 _current_slider = index;
               });
             }),
-        items: _carouselImageList.map((i) {
-          return Builder(
-            builder: (BuildContext context) {
-              return Stack(
-                children: <Widget>[
-                  Container(
-                      width: double.infinity,
-                      margin: EdgeInsets.symmetric(horizontal: 5.0),
-                      child: ClipRRect(
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                          child: FadeInImage.assetNetwork(
-                            placeholder: 'assets/placeholder_rectangle.png',
-                            image: AppConfig.BASE_PATH + i,
-                            fit: BoxFit.fill,
-                            imageErrorBuilder: (context, error, stackTrace) =>
-                                Image.asset('assets/placeholder.png',
-                                    fit: BoxFit.contain),
-                          ))),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: _carouselImageList.map((url) {
-                        int index = _carouselImageList.indexOf(url);
-                        return Container(
-                          width: 7.0,
-                          height: 7.0,
-                          margin: EdgeInsets.symmetric(
-                              vertical: 10.0, horizontal: 4.0),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _current_slider == index
-                                ? MyTheme.white
-                                : Color.fromRGBO(112, 112, 112, .3),
-                          ),
-                        );
-                      }).toList(),
+            items: _carouselImageList.map((i) {
+              return Builder(
+                builder: (BuildContext context) {
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: FadeInImage.assetNetwork(
+                      placeholder: 'assets/placeholder_rectangle.png',
+                      image: AppConfig.BASE_PATH + i,
+                      fit: BoxFit.cover,
+                      imageErrorBuilder: (context, error, stackTrace) =>
+                          Image.asset('assets/placeholder_rectangle.png',
+                              fit: BoxFit.cover),
                     ),
-                  ),
-                ],
+                  );
+                },
               );
-            },
-          );
-        }).toList(),
+            }).toList(),
+          ),
+          SizedBox(height: 1.h),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: _carouselImageList.asMap().entries.map((entry) {
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: _current_slider == entry.key ? 18 : 7,
+                height: 7,
+                margin: EdgeInsets.symmetric(horizontal: .7.w),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  color: _current_slider == entry.key
+                      ? MyTheme.accent_color
+                      : MyTheme.textfield_grey,
+                ),
+              );
+            }).toList(),
+          ),
+        ],
       );
     } else if (!_isCarouselInitial && _carouselImageList.length == 0) {
       return Container(
@@ -946,79 +1105,44 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
 
   AppBar buildAppBar(double statusBarHeight, BuildContext context) {
     return AppBar(
-      surfaceTintColor: Colors.white,
       backgroundColor: Colors.white,
-      leading: GestureDetector(
-        onTap: () {
-          _scaffoldKey.currentState!.openDrawer();
-        },
-        child: widget.show_back_button!
-            ? Builder(
-                builder: (context) => IconButton(
-                    icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
-                    onPressed: () {
-                      if (!widget.go_back!) {
-                        return;
-                      }
-                      return Navigator.of(context).pop();
-                    }),
-              )
-            : Builder(
-                builder: (context) => Padding(
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 18.0, horizontal: 0.0),
-                  child: Container(
-                    child: Image.asset(
-                      'assets/hamburger.png',
-                      height: 16,
-                      //color: MyTheme.dark_grey,
-                      color: MyTheme.dark_grey,
-                    ),
-                  ),
-                ),
-              ),
+      surfaceTintColor: Colors.white,
+      elevation: 0,
+      leading: IconButton(
+        icon: Icon(Icons.menu_rounded, color: MyTheme.font_grey, size: 7.w),
+        onPressed: () => _scaffoldKey.currentState!.openDrawer(),
       ),
-      title: Container(
-        height: kToolbarHeight +
-            statusBarHeight -
-            (MediaQuery.of(context).viewPadding.top > 40 ? 16.0 : 16.0),
-        //MediaQuery.of(context).viewPadding.top is the statusbar height, with a notch phone it results almost 50, without a notch it shows 24.0.For safety we have checked if its greater than thirty
-        child: Container(
-          child: Padding(
-              padding: app_language_rtl.$
-                  ? const EdgeInsets.only(top: 14.0, bottom: 14, left: 12)
-                  : const EdgeInsets.only(top: 14.0, bottom: 14, right: 12),
-              // when notification bell will be shown , the right padding will cease to exist.
-              child: GestureDetector(
-                  onTap: () {
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (context) {
-                      return Filter();
-                    }));
-                  },
-                  child: buildHomeSearchBox(context))),
-        ),
-      ),
-      elevation: 0.0,
       titleSpacing: 0,
-      actions: <Widget>[
-        InkWell(
-          onTap: () {
-            ToastComponent.showDialog(
-                AppLocalizations.of(context)!.common_coming_soon, context,
-                gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-          },
-          child: Visibility(
-            visible: false,
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(vertical: 18.0, horizontal: 12.0),
-              child: Image.asset(
-                'assets/bell.png',
-                height: 16,
-                color: MyTheme.dark_grey,
-              ),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'THE STATIONERY BOX',
+            style: TextStyle(
+              color: MyTheme.font_grey,
+              fontSize: 14.sp,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .8,
             ),
+          ),
+          Text(
+            'Ideas start here',
+            style: TextStyle(
+              color: MyTheme.medium_grey,
+              fontSize: 10.sp,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          icon: Icon(Icons.notifications_none_rounded,
+              color: MyTheme.font_grey, size: 6.w),
+          onPressed: () => ToastComponent.showDialog(
+            AppLocalizations.of(context)!.common_coming_soon,
+            context,
+            gravity: ToastGravity.CENTER,
+            duration: Toast.LENGTH_LONG,
           ),
         ),
       ],
