@@ -59,6 +59,9 @@ class _ProductCardState extends State<ProductCard> {
                     placeholder: 'assets/placeholder.png',
                     image: AppConfig.BASE_PATH + widget.image!,
                     fit: BoxFit.contain,
+                    imageErrorBuilder: (context, error, stackTrace) =>
+                        Image.asset('assets/placeholder.png',
+                            fit: BoxFit.contain),
                   ),
                 ),
               ),

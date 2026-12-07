@@ -27,6 +27,24 @@ import 'lang_config.dart';
 
 main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    final message = details.exceptionAsString();
+    final isImageFailure = message.contains('Invalid image data') ||
+        message.contains('ImageCodecException') ||
+        message.contains('NetworkImageLoadException') ||
+        message.contains('NetworkImage');
+
+    if (isImageFailure) {
+      return Image.asset(
+        'assets/placeholder.png',
+        fit: BoxFit.contain,
+      );
+    }
+
+    return ErrorWidget.withDetails(error: details.exception is FlutterError
+        ? details.exception as FlutterError
+        : FlutterError(details.exceptionAsString()));
+  };
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,

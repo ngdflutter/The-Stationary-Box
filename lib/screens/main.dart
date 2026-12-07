@@ -10,6 +10,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Main extends StatefulWidget {
   Main({Key? key, go_back = true}) : super(key: key);
@@ -67,63 +68,87 @@ class _MainState extends State<Main> {
                 0.0, // if the kyeboard is open then hide, else show
             child: FloatingActionButton(
               backgroundColor: MyTheme.accent_color,
-              onPressed: () {},
-              tooltip: "start FAB",
-              child: Container(
-                  margin: EdgeInsets.all(0.0),
-                  child: Column(
-                    children: <Widget>[
-                      IconButton(
-                          icon: new Image.asset('assets/store.png'),
-                          tooltip: 'Action',
-                          onPressed: () {
-                            Navigator.push(context,
-                                MaterialPageRoute(builder: (context) {
-                              return CategoryList(
-                                is_base_category: true,
-                              );
-                            }));
-                          }),
-                    ],
-                  )),
-              elevation: 0.0,
+              onPressed: () {
+                Navigator.push(context, MaterialPageRoute(builder: (context) {
+                  return CategoryList(is_base_category: true);
+                }));
+              },
+              tooltip: "Categories",
+              elevation: 8.0,
+              child: Image.asset(
+                'assets/store.png',
+                width: 8.w,
+                height: 8.w,
+              ),
             ),
           ),
           bottomNavigationBar: BottomAppBar(
             color: Colors.transparent,
-            clipBehavior: Clip.antiAlias,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0),
-              child: SafeArea(
-                top: false,
-                child: BottomNavigationBar(
+            elevation: 0,
+            notchMargin: 8,
+            shape: const CircularNotchedRectangle(),
+            child: SafeArea(
+              top: false,
+              child: Container(
+                height: 11.h,
+                margin: EdgeInsets.zero,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(
+                    color: MyTheme.light_grey,
+                    width: .3.w,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(.10),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: BottomNavigationBar(
                   type: BottomNavigationBarType.fixed,
                   onTap: onTapped,
                   currentIndex: _currentIndex,
-                  backgroundColor: Colors.white.withOpacity(0.8),
-                  fixedColor: Colors.red,
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  selectedItemColor: MyTheme.accent_color,
                   unselectedItemColor: Color.fromRGBO(153, 153, 153, 1),
-                  selectedFontSize: 12,
-                  unselectedFontSize: 12,
+                  selectedFontSize: 12.sp,
+                  unselectedFontSize: 12.sp,
+                  selectedLabelStyle: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+                  unselectedLabelStyle: const TextStyle(height: 1.1),
                   items: [
                   BottomNavigationBarItem(
-                    icon: Image.asset(
-                      "assets/home.png",
-                      color: _currentIndex == 0
-                          ? Colors.red
-                          : Color.fromRGBO(153, 153, 153, 1),
-                      height: 20,
+                    icon: Padding(
+                      padding: EdgeInsets.only(bottom: .5.h),
+                      child: Image.asset(
+                        "assets/home.png",
+                        color: _currentIndex == 0
+                            ? Colors.red
+                            : Color.fromRGBO(153, 153, 153, 1),
+                        height: 5.5.w,
+                      ),
                     ),
                     label: AppLocalizations.of(context)!
                         .main_screen_bottom_navigation_home,
                   ),
                   BottomNavigationBarItem(
-                    icon: Image.asset(
-                      "assets/categories.png",
-                      color: _currentIndex == 1
-                          ? Colors.red
-                          : Color.fromRGBO(153, 153, 153, 1),
-                      height: 20,
+                    icon: Padding(
+                      padding: EdgeInsets.only(bottom: .5.h),
+                      child: Image.asset(
+                        "assets/categories.png",
+                        color: _currentIndex == 1
+                            ? Colors.red
+                            : Color.fromRGBO(153, 153, 153, 1),
+                        height: 5.5.w,
+                      ),
                     ),
                     label: "Brands",
                   ),
@@ -135,27 +160,34 @@ class _MainState extends State<Main> {
                     label: "",
                   ),
                   BottomNavigationBarItem(
-                      icon: Image.asset(
-                        "assets/cart.png",
-                        color: _currentIndex == 3
-                            ? Colors.red
-                            : Color.fromRGBO(153, 153, 153, 1),
-                        height: 20,
+                      icon: Padding(
+                        padding: EdgeInsets.only(bottom: .5.h),
+                        child: Image.asset(
+                          "assets/cart.png",
+                          color: _currentIndex == 3
+                              ? Colors.red
+                              : Color.fromRGBO(153, 153, 153, 1),
+                          height: 5.5.w,
+                        ),
                       ),
                       label: AppLocalizations.of(context)!
                           .main_screen_bottom_navigation_cart),
                   BottomNavigationBarItem(
-                    icon: Image.asset(
-                      "assets/profile.png",
-                      color: _currentIndex == 4
-                          ? Colors.red
-                          : Color.fromRGBO(153, 153, 153, 1),
-                      height: 20,
+                    icon: Padding(
+                      padding: EdgeInsets.only(bottom: .5.h),
+                      child: Image.asset(
+                        "assets/profile.png",
+                        color: _currentIndex == 4
+                            ? Colors.red
+                            : Color.fromRGBO(153, 153, 153, 1),
+                        height: 5.5.w,
+                      ),
                     ),
                     label: AppLocalizations.of(context)!
                         .main_screen_bottom_navigation_profile,
                   ),
                   ],
+                  ),
                 ),
               ),
             ),

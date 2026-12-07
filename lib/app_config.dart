@@ -26,7 +26,8 @@ class AppConfig {
 /*  static const String RAW_BASE_URL =
       "https://devteststationery.mobilehubs.website";*/
 
-  static const String RAW_BASE_URL = "https://thestationerybox.in";
+  // static const String RAW_BASE_URL = "https://thestationerybox.in"; // old url
+  static const String RAW_BASE_URL = "https://dev.thestationerybox.logicstree.com";
   static const String BASE_URL = "${RAW_BASE_URL}/${API_ENDPATH}";
 
   //configure this if you are using amazon s3 like services
@@ -34,4 +35,5 @@ class AppConfig {
   //otherwise do not change anythink
   static const String BASE_PATH = "${RAW_BASE_URL}/${PUBLIC_FOLDER}/";
   //static const String BASE_PATH = "https://tosoviti.s3.ap-southeast-2.amazonaws.com/";
+
 }

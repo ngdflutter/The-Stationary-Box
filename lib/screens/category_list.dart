@@ -226,6 +226,8 @@ class _CategoryListState extends State<CategoryList> {
               image: AppConfig.BASE_PATH +
                   categoryResponse.categories[index].banner,
               fit: BoxFit.cover,
+              imageErrorBuilder: (context, error, stackTrace) =>
+                  Image.asset('assets/placeholder.png', fit: BoxFit.contain),
             ),
           ),
           Expanded(

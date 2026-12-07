@@ -474,6 +474,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                             image: AppConfig.BASE_PATH +
                                 _featuredCategoryList[index].banner,
                             fit: BoxFit.cover,
+                            imageErrorBuilder: (context, error, stackTrace) =>
+                                Image.asset('assets/placeholder.png',
+                                    fit: BoxFit.contain),
                           ),
                         ),
                       ),
@@ -894,6 +897,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                             placeholder: 'assets/placeholder_rectangle.png',
                             image: AppConfig.BASE_PATH + i,
                             fit: BoxFit.fill,
+                            imageErrorBuilder: (context, error, stackTrace) =>
+                                Image.asset('assets/placeholder.png',
+                                    fit: BoxFit.contain),
                           ))),
                   Align(
                     alignment: Alignment.bottomCenter,
