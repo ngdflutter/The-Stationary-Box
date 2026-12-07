@@ -9,7 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/screens/splash.dart';
 import 'package:active_ecommerce_flutter/screens/main.dart';
-import 'package:package_info/package_info.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_value/shared_value.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -18,7 +18,7 @@ import 'app_config.dart';
 import 'package:active_ecommerce_flutter/services/push_notification_service.dart';
 import 'package:one_context/one_context.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:active_ecommerce_flutter/providers/locale_provider.dart';
 import 'package:active_ecommerce_flutter/services/navigation_service.dart';
@@ -190,10 +190,10 @@ class _MyAppState extends State<MyApp> {
             )*/
               //
               // the below code is getting fonts from http
-              textTheme: GoogleFonts.sourceSansProTextTheme(textTheme).copyWith(
+              textTheme: GoogleFonts.sourceSans3TextTheme(textTheme).copyWith(
                 bodyMedium:
-                    GoogleFonts.sourceSansPro(textStyle: textTheme.bodyMedium),
-                bodyLarge: GoogleFonts.sourceSansPro(
+                    GoogleFonts.sourceSans3(textStyle: textTheme.bodyMedium),
+                bodyLarge: GoogleFonts.sourceSans3(
                     textStyle: textTheme.bodyLarge, fontSize: 12),
               ),
             ),

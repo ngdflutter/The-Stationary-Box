@@ -14,7 +14,7 @@ import 'package:active_ecommerce_flutter/screens/refund_request.dart';
 import 'dart:async';
 import 'package:active_ecommerce_flutter/screens/checkout.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class OrderDetails extends StatefulWidget {

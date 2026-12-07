@@ -9,7 +9,7 @@ import 'package:active_ecommerce_flutter/addon_config.dart';
 import 'package:active_ecommerce_flutter/screens/password_otp.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart';
 
 class PasswordForget extends StatefulWidget {
   @override

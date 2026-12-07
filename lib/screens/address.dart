@@ -17,8 +17,9 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:one_context/one_context.dart';
 import 'package:active_ecommerce_flutter/other_config.dart';
 import 'package:active_ecommerce_flutter/screens/map_location.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
+
+import '../l10n/app_localizations.dart';
 
 class Address extends StatefulWidget {
   Address({Key? key, this.from_shipping_info = false}) : super(key: key);

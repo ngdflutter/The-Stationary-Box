@@ -32,7 +32,7 @@ import 'dart:async';
 import 'package:active_ecommerce_flutter/screens/video_description_screen.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:active_ecommerce_flutter/screens/brand_products.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart';
 
 class ProductDetails extends StatefulWidget {
   int? id;

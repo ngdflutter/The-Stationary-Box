@@ -11,7 +11,7 @@ import 'package:active_ecommerce_flutter/repositories/review_repositories.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 class ProductReviews extends StatefulWidget {

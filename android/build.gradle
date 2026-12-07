@@ -1,12 +1,12 @@
 buildscript {
-    ext.kotlin_version = '2.1.20'
+    ext.kotlin_version = '2.2.20'
     repositories {
         google()
         mavenCentral()
     }
 
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.2.2'
+        classpath 'com.android.tools.build:gradle:9.2.1'
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
         classpath 'com.google.gms:google-services:4.4.2'  // Google Services plugin
     }
@@ -30,10 +30,11 @@ subprojects {
     afterEvaluate { project ->
         if (project.plugins.hasPlugin("com.android.library") || project.plugins.hasPlugin("com.android.application")) {
             project.android {
+                compileSdk = 37
                 if (namespace == null) {
                     def manifestFile = project.file("src/main/AndroidManifest.xml")
                     if (manifestFile.exists()) {
-                        def pkg = new groovy.util.XmlSlurper().parse(manifestFile).@package.text()
+                        def pkg = new groovy.xml.XmlSlurper().parse(manifestFile).@package.text()
                         if (pkg != null && !pkg.isEmpty()) {
                             namespace pkg
                         } else if (project.group != null && !project.group.toString().isEmpty()) {
@@ -46,13 +47,13 @@ subprojects {
                 // Force a consistent Java target so it matches Kotlin's (avoids
                 // "Inconsistent JVM-target" failures from old plugins on JDK 21).
                 compileOptions {
-                    sourceCompatibility JavaVersion.VERSION_1_8
-                    targetCompatibility JavaVersion.VERSION_1_8
+                    sourceCompatibility JavaVersion.VERSION_17
+                    targetCompatibility JavaVersion.VERSION_17
                 }
             }
             project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
                 kotlinOptions {
-                    jvmTarget = "1.8"
+                    jvmTarget = "17"
                 }
             }
         }

@@ -15,7 +15,7 @@ import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:active_ecommerce_flutter/screens/order_details.dart';
 import 'package:active_ecommerce_flutter/helpers/file_helper.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart';
 
 class OfflineScreen extends StatefulWidget {
   int? order_id;
