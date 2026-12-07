@@ -1,0 +1,18 @@
+# Flutter and Dart generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# Build outputs and Gradle caches
+build/
+android/.gradle/
+android/build/
+
+# IDE and local machine files
+.idea/
+*.iml
+local.properties
+android/local.properties
+.DS_Store
+*.log
