@@ -18,6 +18,7 @@ import 'app_config.dart';
 import 'package:active_ecommerce_flutter/services/push_notification_service.dart';
 import 'package:one_context/one_context.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:active_ecommerce_flutter/providers/locale_provider.dart';
@@ -69,8 +70,12 @@ main() async {
   ));
 
   runApp(
-    SharedValue.wrapApp(
-      MyApp(),
+    ResponsiveSizer(
+      builder: (context, orientation, screenType) {
+        return SharedValue.wrapApp(
+          MyApp(),
+        );
+      },
     ),
   );
 }
@@ -183,6 +188,16 @@ class _MyAppState extends State<MyApp> {
             theme: ThemeData(
               primaryColor: MyTheme.white,
               visualDensity: VisualDensity.adaptivePlatformDensity,
+              // Keep every AppBar's background stable while content scrolls.
+              // Individual AppBars can still override this when needed.
+              appBarTheme: const AppBarTheme(
+                surfaceTintColor: Colors.transparent,
+              ),
+              splashFactory: NoSplash.splashFactory,
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              hoverColor: Colors.transparent,
+              focusColor: Colors.transparent,
               //accentColor: MyTheme.accent_color,
               /*textTheme: TextTheme(
               bodyText1: TextStyle(),

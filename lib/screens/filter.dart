@@ -11,6 +11,7 @@ import 'package:active_ecommerce_flutter/repositories/shop_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/reg_ex_inpur_formatter.dart';
 import 'package:active_ecommerce_flutter/repositories/product_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
+import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import 'package:active_ecommerce_flutter/repositories/search_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:flutter_async_autocomplete/flutter_async_autocomplete.dart';
@@ -1177,11 +1178,7 @@ class _FilterState extends State<Filter> {
                 //addAutomaticKeepAlives: true,
                 itemCount: _productList.length,
                 controller: _scrollController,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 0.618),
+                gridDelegate: productGridDelegate(),
                 padding: EdgeInsets.all(16),
                 physics: NeverScrollableScrollPhysics(),
                 shrinkWrap: true,

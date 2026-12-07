@@ -3,6 +3,7 @@ import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
 import 'package:active_ecommerce_flutter/repositories/product_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
+import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
 
@@ -64,11 +65,7 @@ class _TopSellingProductsState extends State<TopSellingProducts> {
                 //addAutomaticKeepAlives: true,
                 itemCount: productResponse!.products!.length,
                 controller: _scrollController,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 0.618),
+                gridDelegate: productGridDelegate(),
                 padding: EdgeInsets.all(16),
                 physics: NeverScrollableScrollPhysics(),
                 shrinkWrap: true,

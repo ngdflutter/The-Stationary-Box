@@ -3,8 +3,10 @@ import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
 import 'package:active_ecommerce_flutter/repositories/product_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
+import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import '../l10n/app_localizations.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class CategoryProducts extends StatefulWidget {
   CategoryProducts({Key? key, this.category_name, this.category_id})
@@ -124,7 +126,7 @@ class _CategoryProductsState extends State<CategoryProducts> {
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
-      toolbarHeight: 75,
+      toolbarHeight: 8.h,
       /*bottom: PreferredSize(
           child: Container(
             color: MyTheme.textfield_grey,
@@ -137,9 +139,7 @@ class _CategoryProductsState extends State<CategoryProducts> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      title: Container(
-          width: 250,
-          child: TextField(
+      title: TextField(
             controller: _searchController,
             onTap: () {},
             onChanged: (txt) {
@@ -158,7 +158,7 @@ class _CategoryProductsState extends State<CategoryProducts> {
                     "${AppLocalizations.of(context)!.category_products_screen_search_products_from} : " +
                         widget.category_name!,
                 hintStyle:
-                    TextStyle(fontSize: 14.0, color: MyTheme.textfield_grey),
+                    TextStyle(fontSize: 16.sp, color: MyTheme.textfield_grey),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(color: MyTheme.white, width: 0.0),
                 ),
@@ -166,7 +166,7 @@ class _CategoryProductsState extends State<CategoryProducts> {
                   borderSide: BorderSide(color: MyTheme.white, width: 0.0),
                 ),
                 contentPadding: EdgeInsets.all(0.0)),
-          )),
+          ),
       elevation: 0.0,
       titleSpacing: 0,
       actions: <Widget>[
@@ -205,12 +205,8 @@ class _CategoryProductsState extends State<CategoryProducts> {
             //addAutomaticKeepAlives: true,
             itemCount: _productList.length,
             controller: _scrollController,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 0.618),
-            padding: EdgeInsets.all(16),
+            gridDelegate: productGridDelegate(),
+            padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.h),
             //physics: NeverScrollableScrollPhysics(),
             shrinkWrap: true,
             itemBuilder: (context, index) {

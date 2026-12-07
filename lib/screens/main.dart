@@ -94,14 +94,18 @@ class _MainState extends State<Main> {
             clipBehavior: Clip.antiAlias,
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0),
-              child: BottomNavigationBar(
-                type: BottomNavigationBarType.fixed,
-                onTap: onTapped,
-                currentIndex: _currentIndex,
-                backgroundColor: Colors.white.withOpacity(0.8),
-                fixedColor: Colors.red,
-                unselectedItemColor: Color.fromRGBO(153, 153, 153, 1),
-                items: [
+              child: SafeArea(
+                top: false,
+                child: BottomNavigationBar(
+                  type: BottomNavigationBarType.fixed,
+                  onTap: onTapped,
+                  currentIndex: _currentIndex,
+                  backgroundColor: Colors.white.withOpacity(0.8),
+                  fixedColor: Colors.red,
+                  unselectedItemColor: Color.fromRGBO(153, 153, 153, 1),
+                  selectedFontSize: 12,
+                  unselectedFontSize: 12,
+                  items: [
                   BottomNavigationBarItem(
                     icon: Image.asset(
                       "assets/home.png",
@@ -151,7 +155,8 @@ class _MainState extends State<Main> {
                     label: AppLocalizations.of(context)!
                         .main_screen_bottom_navigation_profile,
                   ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

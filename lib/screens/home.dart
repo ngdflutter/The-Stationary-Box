@@ -16,10 +16,12 @@ import 'package:active_ecommerce_flutter/repositories/category_repository.dart';
 import 'package:active_ecommerce_flutter/repositories/product_repository.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
+import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -428,13 +430,16 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
           itemCount: _featuredCategoryList.length,
           controller: _categoreScrollController,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3, childAspectRatio: 0.810),
-          padding: EdgeInsets.all(4),
+              crossAxisCount: 3,
+              crossAxisSpacing: 0,
+              mainAxisSpacing: 0,
+              childAspectRatio: 1),
+          padding: EdgeInsets.symmetric(horizontal: 1.w, vertical: .5.h),
           physics: NeverScrollableScrollPhysics(),
           shrinkWrap: true,
           itemBuilder: (context, index) {
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
+              padding: EdgeInsets.zero,
               child: GestureDetector(
                 onTap: () {
                   Navigator.push(context, MaterialPageRoute(builder: (context) {
@@ -451,39 +456,47 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                   // }));
                 },
                 child: Card(
-                  clipBehavior: Clip.antiAliasWithSaveLayer,
+                  clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
-                    side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
-                    borderRadius: BorderRadius.circular(16.0),
+                    side: BorderSide(color: MyTheme.light_grey, width: 0.4.w),
+                    borderRadius: BorderRadius.circular(18.0),
                   ),
-                  elevation: 0.0,
+                  elevation: 1.5,
+                  shadowColor: Colors.black.withOpacity(.08),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
-                      Container(
-                          //width: 100,
-                          height: 100,
-                          child: ClipRRect(
-                              borderRadius: BorderRadius.vertical(
-                                  top: Radius.circular(16),
-                                  bottom: Radius.zero),
-                              child: FadeInImage.assetNetwork(
-                                placeholder: 'assets/placeholder.png',
-                                image: AppConfig.BASE_PATH +
-                                    _featuredCategoryList[index].banner,
-                                fit: BoxFit.cover,
-                              ))),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
+                      Expanded(
                         child: Container(
-                          height: 32,
-                          child: Text(
-                            _featuredCategoryList[index].name,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 2,
-                            style: TextStyle(
-                                fontSize: 11, color: MyTheme.font_grey),
+                          width: double.infinity,
+                          color: const Color(0xfffdfdfd),
+                          child: FadeInImage.assetNetwork(
+                            placeholder: 'assets/placeholder.png',
+                            image: AppConfig.BASE_PATH +
+                                _featuredCategoryList[index].banner,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 1.w, vertical: .8.h),
+                        decoration: const BoxDecoration(
+                          color: Color(0xfff8f1fa),
+                          borderRadius: BorderRadius.vertical(
+                            bottom: Radius.circular(18),
+                          ),
+                        ),
+                        child: Text(
+                          _featuredCategoryList[index].name,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            height: 1.15,
+                            color: MyTheme.font_grey,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -509,11 +522,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
         //addAutomaticKeepAlives: true,
         itemCount: _featuredProductList.length,
         controller: _featuredProductScrollController,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 0.618),
+        gridDelegate: productGridDelegate(),
         padding: EdgeInsets.all(8),
         physics: NeverScrollableScrollPhysics(),
         shrinkWrap: true,
@@ -655,7 +664,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
             }));
           },
           child: Container(
-            height: 100,
+            height: 110,
             width: MediaQuery.of(context).size.width / 5 - 4,
             child: Column(
               children: [
@@ -675,6 +684,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                   child: Text(
                     AppLocalizations.of(context)!.home_screen_top_categories,
                     textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: Color.fromRGBO(132, 132, 132, 1),
                         fontWeight: FontWeight.w300),
@@ -693,7 +704,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
             }));
           },
           child: Container(
-            height: 100,
+            height: 110,
             width: MediaQuery.of(context).size.width / 5 - 4,
             child: Column(
               children: [
@@ -712,6 +723,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text("All Product",
                         textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: Color.fromRGBO(132, 132, 132, 1),
                             fontWeight: FontWeight.w300))),
@@ -729,7 +742,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
             }));
           },
           child: Container(
-            height: 100,
+            height: 110,
             width: MediaQuery.of(context).size.width / 5 - 4,
             child: Column(
               children: [
@@ -748,6 +761,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text("My Order",
                         textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: Color.fromRGBO(132, 132, 132, 1),
                             fontWeight: FontWeight.w300))),
@@ -800,7 +815,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                 "https://wa.me/${919099003535}?text=Hello,How can i help you?");
           },
           child: Container(
-            height: 100,
+            height: 110,
             width: MediaQuery.of(context).size.width / 5 - 4,
             child: Column(
               children: [
@@ -819,6 +834,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text("Whatsapp Support",
                         textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: Color.fromRGBO(132, 132, 132, 1),
                             fontWeight: FontWeight.w300))),
@@ -923,6 +940,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
 
   AppBar buildAppBar(double statusBarHeight, BuildContext context) {
     return AppBar(
+      surfaceTintColor: Colors.white,
       backgroundColor: Colors.white,
       leading: GestureDetector(
         onTap: () {

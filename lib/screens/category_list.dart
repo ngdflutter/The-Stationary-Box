@@ -8,6 +8,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 import '../l10n/app_localizations.dart';
 
 class CategoryList extends StatefulWidget {
@@ -136,8 +137,8 @@ class _CategoryListState extends State<CategoryList> {
                 shrinkWrap: true,
                 itemBuilder: (context, index) {
                   return Padding(
-                    padding: const EdgeInsets.only(
-                        top: 4.0, bottom: 4.0, left: 16.0, right: 16.0),
+                    padding: EdgeInsets.symmetric(
+                        vertical: .7.h, horizontal: 4.w),
                     child: buildCategoryItemCard(categoryResponse, index),
                   );
                 },
@@ -208,50 +209,48 @@ class _CategoryListState extends State<CategoryList> {
 
   Card buildCategoryItemCard(categoryResponse, index) {
     return Card(
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
-        borderRadius: BorderRadius.circular(16.0),
+        side: BorderSide(color: MyTheme.light_grey, width: .3.w),
+        borderRadius: BorderRadius.circular(18.0),
       ),
-      elevation: 0.0,
-      child: Row(mainAxisAlignment: MainAxisAlignment.start, children: <Widget>[
-        Container(
-            width: 80,
-            height: 80,
-            child: ClipRRect(
-                borderRadius: BorderRadius.horizontal(
-                    left: Radius.circular(16), right: Radius.zero),
-                child: FadeInImage.assetNetwork(
-                  placeholder: 'assets/placeholder.png',
-                  image: AppConfig.BASE_PATH +
-                      categoryResponse.categories[index].banner,
-                  fit: BoxFit.cover,
-                ))),
-        Container(
-          height: 80,
-          child: Column(
+      elevation: 1.5,
+      shadowColor: Colors.black.withOpacity(.08),
+      child: SizedBox(
+        height: 15.h.clamp(112.0, 145.0).toDouble(),
+        child: Row(children: <Widget>[
+          SizedBox(
+            width: 28.w,
+            child: FadeInImage.assetNetwork(
+              placeholder: 'assets/placeholder.png',
+              image: AppConfig.BASE_PATH +
+                  categoryResponse.categories[index].banner,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Expanded(
+            child: Container(
+              color: const Color(0xfff8f1fa),
+              padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.5.h),
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 8, 0),
-                child: Text(
-                  categoryResponse.categories[index].name,
-                  textAlign: TextAlign.left,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 14,
-                      height: 1.6,
-                      fontWeight: FontWeight.w600),
+              Text(
+                categoryResponse.categories[index].name,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+                style: TextStyle(
+                  color: MyTheme.font_grey,
+                  fontSize: 16.sp,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(32, 8, 8, 4),
-                child: Row(
-                  children: [
-                    GestureDetector(
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
                       onTap: () {
                         if (categoryResponse
                                 .categories[index].number_of_children >
@@ -267,33 +266,36 @@ class _CategoryListState extends State<CategoryList> {
                           }));
                         } else {
                           ToastComponent.showDialog(
-                              AppLocalizations.of(context)!.category_list_screen_no_subcategories, context,
+                              AppLocalizations.of(context)!
+                                  .category_list_screen_no_subcategories,
+                              context,
                               gravity: ToastGravity.CENTER,
                               duration: Toast.LENGTH_LONG);
                         }
                       },
                       child: Text(
-                        AppLocalizations.of(context)!.category_list_screen_view_subcategories,
-                        textAlign: TextAlign.left,
+                        AppLocalizations.of(context)!
+                            .category_list_screen_view_subcategories,
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                         style: TextStyle(
-                            color: categoryResponse
-                                        .categories[index].number_of_children >
-                                    0
-                                ? MyTheme.medium_grey
-                                : MyTheme.light_grey,
-                            decoration: TextDecoration.underline),
+                          color: categoryResponse
+                                      .categories[index].number_of_children >
+                                  0
+                              ? MyTheme.medium_grey
+                              : MyTheme.light_grey,
+                          fontSize: 12.sp,
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ),
-                    Text(
-                      " | ",
-                      textAlign: TextAlign.left,
-                      style: TextStyle(
-                        color: MyTheme.medium_grey,
-                      ),
-                    ),
-                    GestureDetector(
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 1.w),
+                    child: Text('|', style: TextStyle(color: MyTheme.medium_grey)),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
                       onTap: () {
                         Navigator.push(context,
                             MaterialPageRoute(builder: (context) {
@@ -305,22 +307,26 @@ class _CategoryListState extends State<CategoryList> {
                         }));
                       },
                       child: Text(
-                        AppLocalizations.of(context)!.category_list_screen_view_products,
-                        textAlign: TextAlign.left,
+                        AppLocalizations.of(context)!
+                            .category_list_screen_view_products,
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                         style: TextStyle(
-                            color: MyTheme.medium_grey,
-                            decoration: TextDecoration.underline),
+                          color: MyTheme.medium_grey,
+                          fontSize: 14.sp,
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-      ]),
+      ),
+    ]),
+      ),
     );
   }
 

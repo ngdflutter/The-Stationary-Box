@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
+import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 
 class ShimmerHelper {
   buildBasicShimmer(
@@ -36,11 +37,7 @@ class ShimmerHelper {
     return GridView.builder(
       itemCount: item_count,
       controller: scontroller,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 0.7),
+      gridDelegate: productGridDelegate(),
       padding: EdgeInsets.all(8),
       physics: NeverScrollableScrollPhysics(),
       shrinkWrap: true,

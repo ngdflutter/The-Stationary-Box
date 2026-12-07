@@ -6,6 +6,7 @@ import 'package:active_ecommerce_flutter/screens/common_webview_screen.dart';
 import 'package:active_ecommerce_flutter/screens/product_reviews.dart';
 import 'package:active_ecommerce_flutter/ui_elements/list_product_card.dart';
 import 'package:active_ecommerce_flutter/ui_elements/mini_product_card.dart';
+import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/addon_config.dart';
@@ -22,6 +23,7 @@ import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/color_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/repositories/chat_repository.dart';
@@ -1799,10 +1801,11 @@ class _ProductDetailsState extends State<ProductDetails> {
   buildBottomAppBar(BuildContext context, _addedToCartSnackbar) {
     return Builder(builder: (BuildContext context) {
       return BottomAppBar(
-        child: Container(
-          color: Colors.transparent,
-          height: 50,
-          child: stock == 0
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 8.h,
+            child: stock == 0
               ? Container(
                   decoration: BoxDecoration(color: MyTheme.accent_color),
                   child: Center(
@@ -1814,51 +1817,53 @@ class _ProductDetailsState extends State<ProductDetails> {
                         fontWeight: FontWeight.w600),
                   )))
               : Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    MaterialButton(
-                      minWidth: MediaQuery.of(context).size.width / 2 - .5,
-                      height: 50,
-                      color: MyTheme.golden,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(0.0),
+                    Expanded(
+                      child: MaterialButton(
+                        height: 8.h,
+                        color: MyTheme.golden,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(0.0),
+                        ),
+                        child: Text(
+                          AppLocalizations.of(context)!
+                              .product_details_screen_button_add_to_cart,
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16.sp,
+                              fontWeight: FontWeight.w600),
+                        ),
+                        onPressed: () {
+                          onPressAddToCart(context, _addedToCartSnackbar);
+                        },
                       ),
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .product_details_screen_button_add_to_cart,
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () {
-                        onPressAddToCart(context, _addedToCartSnackbar);
-                      },
                     ),
                     SizedBox(
-                      width: 1,
+                      width: 0.3.w,
                     ),
-                    MaterialButton(
-                      minWidth: MediaQuery.of(context).size.width / 2 - .5,
-                      height: 50,
-                      color: MyTheme.accent_color,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(0.0),
+                    Expanded(
+                      child: MaterialButton(
+                        height: 8.h,
+                        color: MyTheme.accent_color,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(0.0),
+                        ),
+                        child: Text(
+                          AppLocalizations.of(context)!
+                              .product_details_screen_button_buy_now,
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16.sp,
+                              fontWeight: FontWeight.w600),
+                        ),
+                        onPressed: () {
+                          onPressBuyNow(context);
+                        },
                       ),
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .product_details_screen_button_buy_now,
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () {
-                        onPressBuyNow(context);
-                      },
                     )
                   ],
                 ),
+          ),
         ),
       );
     });
@@ -1993,12 +1998,20 @@ class _ProductDetailsState extends State<ProductDetails> {
               Builder(
                 builder: (context) {
                   var controller = ExpandableController.of(context);
-                  return ElevatedButton(
+                  return TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: MyTheme.font_grey,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 2.w, vertical: 1.h),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     child: Text(
                       !controller!.expanded
                           ? AppLocalizations.of(context)!.common_view_more
                           : AppLocalizations.of(context)!.common_show_less,
-                      style: TextStyle(color: MyTheme.font_grey, fontSize: 11),
+                      style: TextStyle(
+                          color: MyTheme.font_grey, fontSize: 14.sp),
                     ),
                     onPressed: () {
                       controller.toggle();
@@ -2094,15 +2107,15 @@ class _ProductDetailsState extends State<ProductDetails> {
     } else if (_relatedProducts.length > 0) {
       return SingleChildScrollView(
         child: SizedBox(
-          height: 175,
+          height: (46.w + 10.h).clamp(230.0, 340.0).toDouble(),
           child: ListView.builder(
             itemCount: _relatedProducts.length,
             scrollDirection: Axis.horizontal,
-            itemExtent: 120,
+            itemExtent: 46.w,
             itemBuilder: (context, index) {
               return Padding(
-                padding: const EdgeInsets.only(right: 3.0),
-                child: MiniProductCard(
+                padding: EdgeInsets.only(right: 2.w),
+                child: ProductCard(
                     id: _relatedProducts[index].id,
                     image: _relatedProducts[index].thumbnail_image,
                     name: _relatedProducts[index].name,
