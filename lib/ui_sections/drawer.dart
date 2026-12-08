@@ -16,6 +16,8 @@ import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/auth_helper.dart';
 import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/my_theme.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class MainDrawer extends StatefulWidget {
   const MainDrawer({
@@ -57,209 +59,154 @@ class _MainDrawerState extends State<MainDrawer> {
   @override
   Widget build(BuildContext context) {
     return Drawer(
+      backgroundColor: Colors.white,
       child: Directionality(
         textDirection:
             app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
-        child: Container(
-          padding: EdgeInsets.only(top: 50),
-          child: SingleChildScrollView(
-            child: Column(
-              children: <Widget>[
-                is_logged_in.$ == true
-                    ? ListTile(
-                        leading: CircleAvatar(
-                          backgroundImage: NetworkImage(
-                            AppConfig.BASE_PATH + "${avatar_original.$}",
-                          ),
-                        ),
-                        title: Text("${user_name.$}"),
-                        subtitle: user_name.$ != "" && user_name.$ != null
-                            ? Text("${user_name.$}")
-                            : Text("${user_phone.$}"))
-                    : Text(
-                        AppLocalizations.of(context)!.main_drawer_not_logged_in,
-                        style: TextStyle(
-                            color: Color.fromRGBO(153, 153, 153, 1),
-                            fontSize: 14)),
-                Divider(),
-                // ListTile(
-                //     visualDensity: VisualDensity(horizontal: -4, vertical: -4),
-                //     leading: Image.asset("assets/language.png",
-                //         height: 16, color: Color.fromRGBO(153, 153, 153, 1)),
-                //     title: Text(AppLocalizations.of(context).main_drawer_change_language,
-                //         style: TextStyle(
-                //             color: Color.fromRGBO(153, 153, 153, 1),
-                //             fontSize: 14)),
-                //     onTap: () {
-                //       Navigator.push(context,
-                //           MaterialPageRoute(builder: (context) {
-                //             return ChangeLanguage();
-                //           }));
-                //     }),
-                ListTile(
-                    visualDensity: VisualDensity(horizontal: -4, vertical: -4),
-                    leading: Image.asset("assets/home.png",
-                        height: 16, color: Color.fromRGBO(153, 153, 153, 1)),
-                    title: Text(AppLocalizations.of(context)!.main_drawer_home,
-                        style: TextStyle(
-                            color: Color.fromRGBO(153, 153, 153, 1),
-                            fontSize: 14)),
-                    onTap: () {
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(context),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+                  children: [
+                    _drawerTile(Icons.home_outlined,
+                        AppLocalizations.of(context)!.main_drawer_home, () {
                       Navigator.push(context,
-                          MaterialPageRoute(builder: (context) {
-                        return Main();
-                      }));
-                    }),
-                is_logged_in.$ == true
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/profile.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text(
-                            AppLocalizations.of(context)!.main_drawer_profile,
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return Profile(show_back_button: true);
-                          }));
-                        })
-                    : Container(),
-                is_logged_in.$ == true
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/order.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text(
-                            AppLocalizations.of(context)!.main_drawer_orders,
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return OrderList(from_checkout: false);
-                          }));
-                        })
-                    : Container(),
-                is_logged_in.$ == true
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/order.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text("Contact Us",
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return ContactUsScreen();
-                          }));
-                        })
-                    : Container(),
-                is_logged_in.$ == true
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/heart.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text(
-                            AppLocalizations.of(context)!
-                                .main_drawer_my_wishlist,
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return Wishlist();
-                          }));
-                        })
-                    : Container(),
-                (is_logged_in.$ == true)
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/chat.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text(
-                            AppLocalizations.of(context)!.main_drawer_messages,
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return MessengerList();
-                          }));
-                        })
-                    : Container(),
-                is_logged_in.$ == true
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/wallett.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text(
-                            AppLocalizations.of(context)!.main_drawer_wallet,
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return Wallet();
-                          }));
-                        })
-                    : Container(),
-                Divider(height: 24),
-                is_logged_in.$ == false
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/login.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text(
-                            AppLocalizations.of(context)!.main_drawer_login,
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return NewLogin();
-                          }));
-                        })
-                    : Container(),
-                is_logged_in.$ == true
-                    ? ListTile(
-                        visualDensity:
-                            VisualDensity(horizontal: -4, vertical: -4),
-                        leading: Image.asset("assets/logout.png",
-                            height: 16,
-                            color: Color.fromRGBO(153, 153, 153, 1)),
-                        title: Text(
-                            AppLocalizations.of(context)!.main_drawer_logout,
-                            style: TextStyle(
-                                color: Color.fromRGBO(153, 153, 153, 1),
-                                fontSize: 14)),
-                        onTap: () {
-                          onTapLogout(context);
-                        })
-                    : Container(),
+                          MaterialPageRoute(builder: (_) => Main()));
+                    }, selected: true),
+                    if (is_logged_in.$ == true) ...[
+                      _drawerTile(Icons.person_outline,
+                          AppLocalizations.of(context)!.main_drawer_profile, () {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => Profile(show_back_button: true)));
+                      }),
+                      _drawerTile(Icons.receipt_long_outlined,
+                          AppLocalizations.of(context)!.main_drawer_orders, () {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => OrderList(from_checkout: false)));
+                      }),
+                      _drawerTile(Icons.favorite_border,
+                          AppLocalizations.of(context)!.main_drawer_my_wishlist, () {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => Wishlist()));
+                      }),
+                      _drawerTile(Icons.chat_bubble_outline,
+                          AppLocalizations.of(context)!.main_drawer_messages, () {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => MessengerList()));
+                      }),
+                      _drawerTile(Icons.account_balance_wallet_outlined,
+                          AppLocalizations.of(context)!.main_drawer_wallet, () {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => Wallet()));
+                      }),
+                      _drawerTile(Icons.support_agent_outlined, 'Contact Us', () {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => ContactUsScreen()));
+                      }),
+                    ],
+                    SizedBox(height: 2.h),
+                    Divider(color: const Color(0xffe5e9f2)),
+                    SizedBox(height: 1.h),
+                    if (is_logged_in.$ == false)
+                      _drawerTile(Icons.login_rounded,
+                          AppLocalizations.of(context)!.main_drawer_login, () {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => NewLogin()));
+                      }, accent: true)
+                    else
+                      _drawerTile(Icons.logout_rounded,
+                          AppLocalizations.of(context)!.main_drawer_logout, () {
+                        onTapLogout(context);
+                      }, accent: true),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(6.w, 0, 6.w, 2.h),
+                child: Text('Stationery made simple',
+                    style: TextStyle(
+                        color: MyTheme.medium_grey, fontSize: 12.sp)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final loggedIn = is_logged_in.$ == true;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(6.w, 3.h, 5.w, 2.5.h),
+      decoration: BoxDecoration(
+        color: MyTheme.accent_color,
+        borderRadius: BorderRadius.only(bottomRight: Radius.circular(28)),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 7.w,
+            backgroundColor: Colors.white.withOpacity(.16),
+            child: Icon(loggedIn ? Icons.person_outline : Icons.storefront,
+                color: Colors.white, size: 7.w),
+          ),
+          SizedBox(width: 3.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(loggedIn ? (user_name.$ ?? 'Welcome back') : 'Welcome',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w800)),
+                SizedBox(height: .5.h),
+                Text(loggedIn ? 'Manage your account' : 'Not logged in',
+                    style: TextStyle(
+                        color: Colors.white.withOpacity(.78), fontSize: 12.5.sp)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _drawerTile(IconData icon, String title, VoidCallback onTap,
+      {bool selected = false, bool accent = false}) {
+    final foreground = accent || selected ? MyTheme.accent_color : MyTheme.font_grey;
+    return Padding(
+      padding: EdgeInsets.only(bottom: 1.h),
+      child: Material(
+        color: selected ? MyTheme.soft_accent_color : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.6.h),
+            child: Row(
+              children: [
+                Icon(icon, color: foreground, size: 6.w),
+                SizedBox(width: 4.w),
+                Expanded(
+                  child: Text(title,
+                      style: TextStyle(
+                          color: foreground,
+                          fontSize: 15.sp,
+                          fontWeight: selected || accent
+                              ? FontWeight.w700
+                              : FontWeight.w500)),
+                ),
+                if (selected)
+                  Icon(Icons.arrow_forward_ios_rounded,
+                      color: MyTheme.accent_color, size: 3.5.w),
               ],
             ),
           ),

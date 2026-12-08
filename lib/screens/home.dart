@@ -103,7 +103,10 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
   fetchCarouselImages() async {
     var carouselResponse = await SlidersRepository().getSliders();
     carouselResponse.sliders!.forEach((slider) {
-      _carouselImageList.add(slider.photo);
+      final photo = slider.photo?.trim();
+      if (photo != null && photo.isNotEmpty) {
+        _carouselImageList.add(photo);
+      }
     });
     _isCarouselInitial = false;
     setState(() {});
@@ -1041,7 +1044,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
         children: [
           CarouselSlider(
             options: CarouselOptions(
-            aspectRatio: 2.67,
+            aspectRatio: 2.35,
             viewportFraction: 1,
             initialPage: 0,
             enableInfiniteScroll: true,
@@ -1064,7 +1067,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                     borderRadius: BorderRadius.circular(18),
                     child: FadeInImage.assetNetwork(
                       placeholder: 'assets/placeholder_rectangle.png',
-                      image: AppConfig.BASE_PATH + i,
+                      image: i.toString().startsWith('http')
+                          ? i.toString()
+                          : AppConfig.BASE_PATH + i.toString(),
                       fit: BoxFit.cover,
                       imageErrorBuilder: (context, error, stackTrace) =>
                           Image.asset('assets/placeholder_rectangle.png',
