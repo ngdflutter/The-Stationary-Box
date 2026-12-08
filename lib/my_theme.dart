@@ -11,7 +11,7 @@ class MyTheme{
   /*If you are not a developer, do not change the bottom colors*/
   static Color white = Color.fromRGBO(255,255,255, 1);
   static Color light_grey = Color.fromRGBO(239,239,239, 1);
-  static Color dark_grey = Color.fromRGBO(112,112,112, 1);
+  static Color dark_grey = const Color(0xff123c78);
   static Color medium_grey = Color.fromRGBO(132,132,132, 1);
   static Color medium_grey_50 = Color.fromRGBO(132,132,132, .5);
   static Color grey_153 = Color.fromRGBO(153,153,153, 1);

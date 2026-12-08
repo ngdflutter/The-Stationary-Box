@@ -20,6 +20,7 @@ import 'package:responsive_sizer/responsive_sizer.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
@@ -620,9 +621,12 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
         },
       );
     } else if (_totalProductData == 0) {
-      return Center(
-          child: Text(
-              AppLocalizations.of(context)!.common_no_product_is_available));
+      return EmptyState(
+        compact: true,
+        icon: Icons.auto_awesome_mosaic_outlined,
+        title: AppLocalizations.of(context)!.common_no_product_is_available,
+        subtitle: 'New stationery picks will appear here soon.',
+      );
     } else {
       return Container(); // should never be happening
     }
@@ -1022,10 +1026,13 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
         child: Shimmer.fromColors(
           baseColor: MyTheme.shimmer_base,
           highlightColor: MyTheme.shimmer_highlighted,
-          child: Container(
-            height: 120,
-            width: double.infinity,
-                    color: Colors.white,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              height: 120,
+              width: double.infinity,
+              color: Colors.white,
+            ),
           ),
         ),
       );
@@ -1110,7 +1117,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
       surfaceTintColor: Colors.white,
       elevation: 0,
       leading: IconButton(
-        icon: Icon(Icons.menu_rounded, color: MyTheme.font_grey, size: 7.w),
+        icon: Icon(Icons.menu_rounded, color: MyTheme.accent_color, size: 7.w),
         onPressed: () => _scaffoldKey.currentState!.openDrawer(),
       ),
       titleSpacing: 0,
@@ -1121,16 +1128,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
             'THE STATIONERY BOX',
             style: TextStyle(
               color: MyTheme.accent_color,
-              fontSize: 14.sp,
+              fontSize: 17.sp,
               fontWeight: FontWeight.w800,
               letterSpacing: .8,
-            ),
-          ),
-          Text(
-            'Ideas start here',
-            style: TextStyle(
-            color: MyTheme.accent_color.withOpacity(.62),
-              fontSize: 10.sp,
             ),
           ),
         ],

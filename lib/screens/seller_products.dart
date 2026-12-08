@@ -6,6 +6,7 @@ import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 class SellerProducts extends StatefulWidget {
 
@@ -212,7 +213,11 @@ backgroundColor: Colors.white,
          ),
        );
      }else if (_totalData == 0) {
-       return Center(child: Text(AppLocalizations.of(context)!.common_no_data_available));
+       return EmptyState(
+         icon: Icons.inventory_2_outlined,
+         title: AppLocalizations.of(context)!.common_no_data_available,
+         subtitle: 'This seller has no products available right now.',
+       );
      } else {
        return Container(); // should never be happening
      }

@@ -5,6 +5,7 @@ import 'package:active_ecommerce_flutter/repositories/product_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 class BrandProducts extends StatefulWidget {
   BrandProducts({Key? key, this.id, this.brand_name}) : super(key: key);
@@ -212,7 +213,11 @@ class _BrandProductsState extends State<BrandProducts> {
       );
     } else if (_totalData == 0) {
       return Center(
-          child: Text(AppLocalizations.of(context)!.common_no_data_available));
+          child: EmptyState(
+            icon: Icons.inventory_2_outlined,
+            title: AppLocalizations.of(context)!.common_no_data_available,
+            subtitle: 'No products are available from this brand yet.',
+          ));
     } else {
       return Container(); // should never be happening
     }

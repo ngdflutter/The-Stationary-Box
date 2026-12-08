@@ -148,9 +148,16 @@ class _ProductDetailsState extends State<ProductDetails> {
       _singlePriceString = _productDetails.main_price;
       calculateTotalPrice();
       _stock = _productDetails.current_stock;
-      _productDetails.photos.forEach((photo) {
-        _productImageList.add(photo.path);
-      });
+      for (final photo in (_productDetails.photos ?? [])) {
+        if (photo.path != null && photo.path.toString().isNotEmpty) {
+          _productImageList.add(photo.path);
+        }
+      }
+      if (_productImageList.isEmpty &&
+          _productDetails.thumbnail_image != null &&
+          _productDetails.thumbnail_image.toString().isNotEmpty) {
+        _productImageList.add(_productDetails.thumbnail_image);
+      }
 
       _productDetails.choice_options.forEach((choice_opiton) {
         _selectedChoices.add(choice_opiton.options[0]);
@@ -740,7 +747,7 @@ class _ProductDetailsState extends State<ProductDetails> {
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
           bottomNavigationBar: buildBottomAppBar(context, _addedToCartSnackbar),
-          backgroundColor: Colors.white,
+          backgroundColor: const Color(0xfff7f8fc),
           appBar: buildAppBar(statusBarHeight, context),
           body: RefreshIndicator(
             color: MyTheme.accent_color,
@@ -1761,6 +1768,7 @@ class _ProductDetailsState extends State<ProductDetails> {
   AppBar buildAppBar(double statusBarHeight, BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       leading: Builder(
         builder: (context) => IconButton(
           icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
@@ -1905,8 +1913,8 @@ class _ProductDetailsState extends State<ProductDetails> {
                 },
                 child: Icon(
                   Icons.east,
-                  color: Color.fromRGBO(230, 46, 4, 1),
-                  size: 20,
+                  color: MyTheme.accent_color,
+                  size: 5.w,
                 ),
               )
             : InkWell(
@@ -1915,8 +1923,8 @@ class _ProductDetailsState extends State<ProductDetails> {
                 },
                 child: Icon(
                   Icons.east,
-                  color: Color.fromRGBO(230, 46, 4, 1),
-                  size: 20,
+                  color: MyTheme.accent_color,
+                  size: 5.w,
                 ),
               )
       ],
@@ -2218,122 +2226,80 @@ class _ProductDetailsState extends State<ProductDetails> {
       );
 
   buildProductImageSection() {
-    if (_productImageList.length == 0) {
-      return Row(
-        children: [
-          Container(
-            width: 40,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10.0),
-                  child: ShimmerHelper()
-                      .buildBasicShimmer(height: 40.0, width: 40.0),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10.0),
-                  child: ShimmerHelper()
-                      .buildBasicShimmer(height: 40.0, width: 40.0),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10.0),
-                  child: ShimmerHelper()
-                      .buildBasicShimmer(height: 40.0, width: 40.0),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10.0),
-                  child: ShimmerHelper()
-                      .buildBasicShimmer(height: 40.0, width: 40.0),
-                ),
-              ],
+    final hasImage = _productImageList.isNotEmpty;
+    final imagePath = hasImage ? _productImageList[_currentImage] : null;
+
+    return Column(
+      children: [
+        GestureDetector(
+          onTap: hasImage
+              ? () => openPhotoDialog(
+                  context, AppConfig.BASE_PATH + imagePath.toString())
+              : null,
+          child: Container(
+            width: double.infinity,
+            height: 31.h,
+            decoration: BoxDecoration(
+              color: const Color(0xfff0f1f8),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xffc4c9d8), width: .8),
             ),
+            padding: EdgeInsets.all(2.w),
+            child: hasImage
+                ? FadeInImage.assetNetwork(
+                    placeholder: 'assets/placeholder_rectangle.png',
+                    image: AppConfig.BASE_PATH + imagePath.toString(),
+                    fit: BoxFit.contain,
+                    imageErrorBuilder: (context, error, stackTrace) =>
+                        Image.asset('assets/placeholder_rectangle.png',
+                            fit: BoxFit.contain),
+                  )
+                : Image.asset('assets/placeholder_rectangle.png',
+                    fit: BoxFit.contain),
           ),
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                height: 190.0,
-              ),
-            ),
-          ),
-        ],
-      );
-    } else {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
+        ),
+        if (_productImageList.length > 1) ...[
+          SizedBox(height: 1.2.h),
           SizedBox(
-            height: 250,
-            width: 64,
-            child: Scrollbar(
+            height: 8.h,
+            child: ListView.separated(
               controller: _imageScrollController,
-              thumbVisibility: false,
-              thickness: 4.0,
-              child: Padding(
-                padding: app_language_rtl.$
-                    ? EdgeInsets.only(left: 8.0)
-                    : EdgeInsets.only(right: 8.0),
-                child: ListView.builder(
-                    itemCount: _productImageList.length,
-                    scrollDirection: Axis.vertical,
-                    shrinkWrap: true,
-                    itemBuilder: (context, index) {
-                      int itemIndex = index;
-                      return GestureDetector(
-                        onTap: () {
-                          _currentImage = itemIndex;
-                          // print(_currentImage);
-                          setState(() {});
-                        },
-                        child: Container(
-                          width: 50,
-                          height: 50,
-                          margin: EdgeInsets.symmetric(
-                              vertical: 4.0, horizontal: 2.0),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                                color: _currentImage == itemIndex
-                                    ? MyTheme.accent_color
-                                    : Color.fromRGBO(112, 112, 112, .3),
-                                width: _currentImage == itemIndex ? 2 : 1),
-                            //shape: BoxShape.rectangle,
-                          ),
-                          child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child:
-                                  /*Image.asset(
-                                        singleProduct.product_images[index])*/
-                                  FadeInImage.assetNetwork(
-                                placeholder: 'assets/placeholder.png',
-                                image: AppConfig.BASE_PATH +
-                                    _productImageList[index],
-                                fit: BoxFit.contain,
-                              )),
-                        ),
-                      );
-                    }),
-              ),
-            ),
-          ),
-          InkWell(
-            onTap: () {
-              openPhotoDialog(context,
-                  AppConfig.BASE_PATH + _productImageList[_currentImage]);
-            },
-            child: Container(
-              height: 250,
-              width: MediaQuery.of(context).size.width - 96,
-              child: Container(
-                  child: FadeInImage.assetNetwork(
-                placeholder: 'assets/placeholder_rectangle.png',
-                image: AppConfig.BASE_PATH + _productImageList[_currentImage],
-                fit: BoxFit.scaleDown,
-              )),
+              scrollDirection: Axis.horizontal,
+              itemCount: _productImageList.length,
+              separatorBuilder: (_, __) => SizedBox(width: 2.w),
+              itemBuilder: (context, index) {
+                final selected = _currentImage == index;
+                return GestureDetector(
+                  onTap: () => setState(() => _currentImage = index),
+                  child: Container(
+                    width: 8.h,
+                    padding: EdgeInsets.all(1.w),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected
+                            ? MyTheme.accent_color
+                            : const Color(0xffc4c9d8),
+                        width: selected ? 1.5 : .8,
+                      ),
+                    ),
+                    child: FadeInImage.assetNetwork(
+                      placeholder: 'assets/placeholder.png',
+                      image: AppConfig.BASE_PATH +
+                          _productImageList[index].toString(),
+                      fit: BoxFit.contain,
+                      imageErrorBuilder: (context, error, stackTrace) =>
+                          Image.asset('assets/placeholder.png',
+                              fit: BoxFit.contain),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
-      );
-    }
+      ],
+    );
   }
 }

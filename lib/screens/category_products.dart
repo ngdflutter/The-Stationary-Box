@@ -7,6 +7,7 @@ import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import '../l10n/app_localizations.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 class CategoryProducts extends StatefulWidget {
   CategoryProducts({Key? key, this.category_name, this.category_id})
@@ -21,8 +22,6 @@ class CategoryProducts extends StatefulWidget {
 class _CategoryProductsState extends State<CategoryProducts> {
   ScrollController _scrollController = ScrollController();
   ScrollController _xcrollController = ScrollController();
-  TextEditingController _searchController = TextEditingController();
-
   List<dynamic> _productList = [];
   bool _isInitial = true;
   int _page = 1;
@@ -95,7 +94,7 @@ class _CategoryProductsState extends State<CategoryProducts> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xfff7f8fc),
         appBar: buildAppBar(context),
         body: Stack(
           children: [
@@ -107,25 +106,12 @@ class _CategoryProductsState extends State<CategoryProducts> {
         ));
   }
 
-  Container buildLoadingContainer() {
-    return Container(
-      height: _showLoadingContainer ? 80 : 0,
-      width: double.infinity,
-      color: Colors.white,
-      child: Center(
-        child: Text(
-          _totalData == _productList.length
-              ? "NO More Product"
-              : "Product Loading...",
-          style: TextStyle(fontSize: 24, color: Colors.black),
-        ),
-      ),
-    );
-  }
+  Widget buildLoadingContainer() => const SizedBox.shrink();
 
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       toolbarHeight: 8.h,
       /*bottom: PreferredSize(
           child: Container(
@@ -139,49 +125,18 @@ class _CategoryProductsState extends State<CategoryProducts> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      title: TextField(
-            controller: _searchController,
-            onTap: () {},
-            onChanged: (txt) {
-              /*_searchKey = txt;
-              reset();
-              fetchData();*/
-            },
-            onSubmitted: (txt) {
-              _searchKey = txt;
-              reset();
-              fetchData();
-            },
-            autofocus: false,
-            decoration: InputDecoration(
-                hintText:
-                    "${AppLocalizations.of(context)!.category_products_screen_search_products_from} : " +
-                        widget.category_name!,
-                hintStyle:
-                    TextStyle(fontSize: 16.sp, color: MyTheme.textfield_grey),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: MyTheme.white, width: 0.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: MyTheme.white, width: 0.0),
-                ),
-                contentPadding: EdgeInsets.all(0.0)),
-          ),
+      title: Text(
+        widget.category_name ?? '',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: MyTheme.accent_color,
+          fontSize: 17.sp,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
       elevation: 0.0,
       titleSpacing: 0,
-      actions: <Widget>[
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 0.0, horizontal: 0.0),
-          child: IconButton(
-            icon: Icon(Icons.search, color: MyTheme.dark_grey),
-            onPressed: () {
-              _searchKey = _searchController.text.toString();
-              reset();
-              fetchData();
-            },
-          ),
-        ),
-      ],
     );
   }
 
@@ -223,8 +178,11 @@ class _CategoryProductsState extends State<CategoryProducts> {
         ),
       );
     } else if (_totalData == 0) {
-      return Center(
-          child: Text(AppLocalizations.of(context)!.common_no_data_available));
+      return EmptyState(
+        icon: Icons.shopping_bag_outlined,
+        title: AppLocalizations.of(context)!.common_no_data_available,
+        subtitle: 'Try another category or check back soon.',
+      );
     } else {
       return Container(); // should never be happening
     }

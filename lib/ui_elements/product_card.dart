@@ -41,8 +41,8 @@ class _ProductCardState extends State<ProductCard> {
       child: Card(
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: MyTheme.light_grey, width: 0.3.w),
-          borderRadius: BorderRadius.circular(18.0),
+          side: BorderSide(color: const Color(0xffc4c9d8), width: 0.3.w),
+          borderRadius: BorderRadius.circular(14.0),
         ),
         elevation: 0,
         shadowColor: Colors.transparent,
@@ -53,7 +53,7 @@ class _ProductCardState extends State<ProductCard> {
               AspectRatio(
                 aspectRatio: 1.08,
                 child: Container(
-                  color: const Color(0xfffdfdfd),
+                  color: const Color(0xfff0f1f8),
                   padding: EdgeInsets.all(1.w),
                   child: FadeInImage.assetNetwork(
                     placeholder: 'assets/placeholder.png',

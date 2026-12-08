@@ -5,14 +5,19 @@ import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 
 class ShimmerHelper {
   buildBasicShimmer(
-      {double height = double.infinity, double width = double.infinity}) {
+      {double height = double.infinity,
+      double width = double.infinity,
+      double radius = 12}) {
     return Shimmer.fromColors(
       baseColor: MyTheme.shimmer_base,
       highlightColor: MyTheme.shimmer_highlighted,
-      child: Container(
-        height: height,
-        width: width,
-        color: Colors.white,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Container(
+          height: height,
+          width: width,
+          color: Colors.white,
+        ),
       ),
     );
   }
@@ -47,10 +52,13 @@ class ShimmerHelper {
           child: Shimmer.fromColors(
             baseColor: MyTheme.shimmer_base,
             highlightColor: MyTheme.shimmer_highlighted,
-            child: Container(
-              height: 120,
-              width: double.infinity,
-              color: Colors.white,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                height: 120,
+                width: double.infinity,
+                color: Colors.white,
+              ),
             ),
           ),
         );
@@ -76,10 +84,13 @@ class ShimmerHelper {
           child: Shimmer.fromColors(
             baseColor: MyTheme.shimmer_base,
             highlightColor: MyTheme.shimmer_highlighted,
-            child: Container(
-              height: 120,
-              width: double.infinity,
-              color: Colors.white,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                height: 120,
+                width: double.infinity,
+                color: Colors.white,
+              ),
             ),
           ),
         );

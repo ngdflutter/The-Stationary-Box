@@ -78,20 +78,11 @@ class _FlashDealListState extends State<FlashDealList> {
                         Shimmer.fromColors(
                           baseColor: MyTheme.shimmer_base,
                           highlightColor: MyTheme.shimmer_highlighted,
-                          child: Container(
-                            height: 120,
-                            width: double.infinity,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Shimmer.fromColors(
-                            baseColor: MyTheme.shimmer_base,
-                            highlightColor: MyTheme.shimmer_highlighted,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
                             child: Container(
-                              height: 30,
-                              width: 80,
+                              height: 120,
+                              width: double.infinity,
                               color: Colors.white,
                             ),
                           ),
@@ -101,10 +92,28 @@ class _FlashDealListState extends State<FlashDealList> {
                           child: Shimmer.fromColors(
                             baseColor: MyTheme.shimmer_base,
                             highlightColor: MyTheme.shimmer_highlighted,
-                            child: Container(
-                              height: 30,
-                              width: 100,
-                              color: Colors.white,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                height: 30,
+                                width: 80,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8.0),
+                          child: Shimmer.fromColors(
+                            baseColor: MyTheme.shimmer_base,
+                            highlightColor: MyTheme.shimmer_highlighted,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                height: 30,
+                                width: 100,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),

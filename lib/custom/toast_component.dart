@@ -7,7 +7,7 @@ class ToastComponent {
      msg: msg,
       toastLength: duration != 0 ? duration : Toast.LENGTH_SHORT,
         gravity: gravity != 0 ? gravity : ToastGravity.BOTTOM,
-        backgroundColor:Colors.red,
+        backgroundColor: MyTheme.accent_color,
         textColor: MyTheme.white,
         // border: Border(
         //     top: BorderSide(

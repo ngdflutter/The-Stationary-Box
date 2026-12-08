@@ -8,6 +8,7 @@ import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 class Wishlist extends StatefulWidget {
   @override
@@ -142,12 +143,12 @@ class _WishlistState extends State<Wishlist> {
         ),
       );
     } else {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-                  AppLocalizations.of(context)!.common_no_item_is_available,
-                  style: TextStyle(color: MyTheme.font_grey))));
+      return EmptyState(
+        compact: true,
+        icon: Icons.favorite_border,
+        title: AppLocalizations.of(context)!.common_no_item_is_available,
+        subtitle: 'Save products here to find them quickly later.',
+      );
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 class MessengerList extends StatefulWidget {
   @override
@@ -161,7 +162,12 @@ class _MessengerListState extends State<MessengerList> {
         ),
       );
     } else if (_totalData == 0) {
-      return Center(child: Text("No data is available"));
+      return EmptyState(
+        compact: true,
+        icon: Icons.forum_outlined,
+        title: AppLocalizations.of(context)!.common_no_data_available,
+        subtitle: 'Start a conversation with our team when you need help.',
+      );
     } else {
       return Container(); // should never be happening
     }

@@ -39,7 +39,7 @@ class _CategoryListState extends State<CategoryList> {
       child: Scaffold(
           key: _scaffoldKey,
           drawer: MainDrawer(),
-          backgroundColor: Colors.white,
+          backgroundColor: const Color(0xfff7f8fc),
           appBar: buildAppBar(context),
           body: Stack(children: [
             CustomScrollView(
@@ -68,6 +68,7 @@ class _CategoryListState extends State<CategoryList> {
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       centerTitle: true,
       leading: widget.is_base_category!
           ? GestureDetector(
@@ -96,7 +97,10 @@ class _CategoryListState extends State<CategoryList> {
             ),
       title: Text(
         getAppBarTitle(),
-        style: TextStyle(fontSize: 16, color: MyTheme.accent_color),
+        style: TextStyle(
+            fontSize: 17.sp,
+            color: MyTheme.accent_color,
+            fontWeight: FontWeight.w700),
       ),
       elevation: 0.0,
       titleSpacing: 0,
@@ -129,20 +133,19 @@ class _CategoryListState extends State<CategoryList> {
           } else if (snapshot.hasData) {
             //snapshot.hasData
             var categoryResponse = snapshot.data;
-            return SingleChildScrollView(
-              child: ListView.builder(
+            return GridView.builder(
                 itemCount: categoryResponse!.categories!.length,
-                scrollDirection: Axis.vertical,
+                padding: EdgeInsets.fromLTRB(3.w, 1.h, 3.w, 3.h),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 145,
+                  crossAxisSpacing: 2.w,
+                  mainAxisSpacing: 1.2.h,
+                  childAspectRatio: .82,
+                ),
                 physics: NeverScrollableScrollPhysics(),
                 shrinkWrap: true,
-                itemBuilder: (context, index) {
-                  return Padding(
-                    padding: EdgeInsets.symmetric(
-                        vertical: .7.h, horizontal: 4.w),
-                    child: buildCategoryItemCard(categoryResponse, index),
-                  );
-                },
-              ),
+                itemBuilder: (context, index) =>
+                    buildCategoryItemCard(categoryResponse, index),
             );
           } else {
             return SingleChildScrollView(
@@ -160,10 +163,13 @@ class _CategoryListState extends State<CategoryList> {
                         Shimmer.fromColors(
                           baseColor: MyTheme.shimmer_base,
                           highlightColor: MyTheme.shimmer_highlighted,
-                          child: Container(
-                            height: 60,
-                            width: 60,
-                            color: Colors.white,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              height: 60,
+                              width: 60,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                         Column(
@@ -176,10 +182,13 @@ class _CategoryListState extends State<CategoryList> {
                               child: Shimmer.fromColors(
                                 baseColor: MyTheme.shimmer_base,
                                 highlightColor: MyTheme.shimmer_highlighted,
-                                child: Container(
-                                  height: 20,
-                                  width: MediaQuery.of(context).size.width * .7,
-                                  color: Colors.white,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    height: 20,
+                                    width: MediaQuery.of(context).size.width * .7,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ),
@@ -188,10 +197,13 @@ class _CategoryListState extends State<CategoryList> {
                               child: Shimmer.fromColors(
                                 baseColor: MyTheme.shimmer_base,
                                 highlightColor: MyTheme.shimmer_highlighted,
-                                child: Container(
-                                  height: 20,
-                                  width: MediaQuery.of(context).size.width * .5,
-                                  color: Colors.white,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    height: 20,
+                                    width: MediaQuery.of(context).size.width * .5,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ),
@@ -207,127 +219,65 @@ class _CategoryListState extends State<CategoryList> {
         });
   }
 
-  Card buildCategoryItemCard(categoryResponse, index) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: MyTheme.light_grey, width: .3.w),
-        borderRadius: BorderRadius.circular(18.0),
-      ),
-      elevation: 1.5,
-      shadowColor: Colors.black.withOpacity(.08),
-      child: SizedBox(
-        height: 15.h.clamp(112.0, 145.0).toDouble(),
-        child: Row(children: <Widget>[
-          SizedBox(
-            width: 28.w,
-            child: FadeInImage.assetNetwork(
-              placeholder: 'assets/placeholder.png',
-              image: AppConfig.BASE_PATH +
-                  categoryResponse.categories[index].banner,
-              fit: BoxFit.cover,
-              imageErrorBuilder: (context, error, stackTrace) =>
-                  Image.asset('assets/placeholder.png', fit: BoxFit.contain),
-            ),
-          ),
-          Expanded(
-            child: Container(
-              color: const Color(0xfff8f1fa),
-              padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.5.h),
-              child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                categoryResponse.categories[index].name,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 2,
-                style: TextStyle(
-                  color: MyTheme.font_grey,
-                  fontSize: 16.sp,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
+  Widget buildCategoryItemCard(categoryResponse, index) {
+    final category = categoryResponse.categories[index];
+    return GestureDetector(
+      onTap: () {
+        if (category.number_of_children > 0) {
+          Navigator.push(context,
+              MaterialPageRoute(builder: (_) => CategoryList(
+                    parent_category_id: category.id,
+                    parent_category_name: category.name,
+                  )));
+        } else {
+          Navigator.push(context,
+              MaterialPageRoute(builder: (_) => CategoryProducts(
+                    category_id: category.id,
+                    category_name: category.name,
+                  )));
+        }
+      },
+      child: Container(
+        padding: EdgeInsets.fromLTRB(2.w, 2.w, 2.w, 1.4.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xffc4c9d8), width: .8),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: double.infinity,
+                  color: const Color(0xfff0f1f8),
+                  child: FadeInImage.assetNetwork(
+                    placeholder: 'assets/placeholder.png',
+                    image: AppConfig.BASE_PATH + category.banner,
+                    fit: BoxFit.contain,
+                    imageErrorBuilder: (context, error, stackTrace) =>
+                        Image.asset('assets/placeholder.png',
+                            fit: BoxFit.contain),
+                  ),
                 ),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        if (categoryResponse
-                                .categories[index].number_of_children >
-                            0) {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return CategoryList(
-                              parent_category_id:
-                                  categoryResponse.categories[index].id,
-                              parent_category_name:
-                                  categoryResponse.categories[index].name,
-                            );
-                          }));
-                        } else {
-                          ToastComponent.showDialog(
-                              AppLocalizations.of(context)!
-                                  .category_list_screen_no_subcategories,
-                              context,
-                              gravity: ToastGravity.CENTER,
-                              duration: Toast.LENGTH_LONG);
-                        }
-                      },
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .category_list_screen_view_subcategories,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: categoryResponse
-                                      .categories[index].number_of_children >
-                                  0
-                              ? MyTheme.medium_grey
-                              : MyTheme.light_grey,
-                          fontSize: 12.sp,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 1.w),
-                    child: Text('|', style: TextStyle(color: MyTheme.medium_grey)),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (context) {
-                          return CategoryProducts(
-                            category_id: categoryResponse.categories[index].id,
-                            category_name:
-                                categoryResponse.categories[index].name,
-                          );
-                        }));
-                      },
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .category_list_screen_view_products,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: MyTheme.medium_grey,
-                          fontSize: 14.sp,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            ),
+            SizedBox(height: 1.4.h),
+            Text(
+              category.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: MyTheme.font_grey,
+                fontSize: 13.5.sp,
+                height: 1.12,
+                fontWeight: FontWeight.w700,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ),
-    ]),
       ),
     );
   }

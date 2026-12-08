@@ -12,6 +12,7 @@ import 'package:active_ecommerce_flutter/repositories/chat_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 class Chat extends StatefulWidget {
   Chat({
@@ -349,8 +350,12 @@ class _ChatState extends State<Chat> {
         ),
       );
     } else if (_totalData == 0) {
-      return Center(
-          child: Text(AppLocalizations.of(context)!.common_no_data_available));
+      return EmptyState(
+        compact: true,
+        icon: Icons.chat_bubble_outline,
+        title: AppLocalizations.of(context)!.common_no_data_available,
+        subtitle: 'Your conversation history will appear here.',
+      );
     } else {
       return Container(); // should never be happening
     }

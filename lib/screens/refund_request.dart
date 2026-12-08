@@ -7,6 +7,7 @@ import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/screens/wallet.dart';
 import '../l10n/app_localizations.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 class RefundRequest extends StatefulWidget {
   @override
@@ -164,8 +165,12 @@ class _RefundRequestState extends State<RefundRequest> {
         ),
       );
     } else if (_totalData == 0) {
-      return Center(
-          child: Text(AppLocalizations.of(context)!.common_no_data_available));
+      return EmptyState(
+        compact: true,
+        icon: Icons.receipt_long_outlined,
+        title: AppLocalizations.of(context)!.common_no_data_available,
+        subtitle: 'Refund requests will appear here when you create one.',
+      );
     } else {
       return Container(); // should never be happening
     }

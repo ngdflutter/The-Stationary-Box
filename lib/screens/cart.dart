@@ -10,6 +10,7 @@ import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 class Cart extends StatefulWidget {
@@ -650,13 +651,12 @@ class _CartState extends State<Cart> {
         ),
       );
     } else if (!_isInitial && _shopList.length == 0) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.cart_screen_cart_empty,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
+      return EmptyState(
+        compact: true,
+        icon: Icons.shopping_cart_outlined,
+        title: AppLocalizations.of(context)!.cart_screen_cart_empty,
+        subtitle: 'Your selected stationery will appear here.',
+      );
     }
   }
 

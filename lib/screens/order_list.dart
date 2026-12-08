@@ -10,6 +10,7 @@ import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
 import 'package:one_context/one_context.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 
 import 'home.dart';
@@ -466,10 +467,13 @@ class _OrderListState extends State<OrderList> {
             child: Shimmer.fromColors(
               baseColor: MyTheme.shimmer_base,
               highlightColor: MyTheme.shimmer_highlighted,
-              child: Container(
-                height: 75,
-                width: double.infinity,
-                color: Colors.white,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 75,
+                  width: double.infinity,
+                  color: Colors.white,
+                ),
               ),
             ),
           );
@@ -510,7 +514,12 @@ class _OrderListState extends State<OrderList> {
         ),
       );
     } else if (_totalData == 0) {
-      return Center(child: Text(AppLocalizations.of(context)!.common_no_data_available));
+      return EmptyState(
+        compact: true,
+        icon: Icons.receipt_long_outlined,
+        title: AppLocalizations.of(context)!.common_no_data_available,
+        subtitle: 'Your orders will appear here after checkout.',
+      );
     } else {
       return Container(); // should never be happening
     }
