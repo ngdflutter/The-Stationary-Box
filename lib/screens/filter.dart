@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
 import 'package:active_ecommerce_flutter/ui_elements/shop_square_card.dart';
 import 'package:active_ecommerce_flutter/ui_elements/brand_square_card.dart';
+import 'package:active_ecommerce_flutter/ui_sections/drawer.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/repositories/category_repository.dart';
 import 'package:active_ecommerce_flutter/repositories/brand_repository.dart';
@@ -397,6 +398,7 @@ class _FilterState extends State<Filter> {
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
+        drawer: const MainDrawer(),
         endDrawer: buildFilterDrawer(),
         key: _scaffoldKey,
         backgroundColor: const Color(0xfff7f8fc),
@@ -443,6 +445,7 @@ class _FilterState extends State<Filter> {
   }
 
   Row buildBottomAppBar(BuildContext context) {
+    final productMode = _selectedFilter?.option_key == 'product';
     return Row(
       children: [
         Expanded(
@@ -466,20 +469,18 @@ class _FilterState extends State<Filter> {
           child: _buildFilterControl(
             icon: Icons.tune_rounded,
             label: AppLocalizations.of(context)!.filter_screen_filter,
-            onTap: () => _selectedFilter!.option_key == "product"
-                ? _scaffoldKey.currentState!.openEndDrawer()
-                : ToastComponent.showDialog(
-                    AppLocalizations.of(context)!.filter_screen_sort_warning,
-                    context,
-                    gravity: ToastGravity.CENTER,
-                    duration: Toast.LENGTH_LONG),
+            enabled: productMode,
+            onTap: productMode
+                ? () => _scaffoldKey.currentState!.openEndDrawer()
+                : null,
           ),
         ),
         Expanded(
           child: _buildFilterControl(
             icon: Icons.swap_vert_rounded,
             label: 'Sort',
-            onTap: _showSortDialog,
+            enabled: productMode,
+            onTap: productMode ? _showSortDialog : null,
           ),
         ),
       ],
@@ -489,7 +490,8 @@ class _FilterState extends State<Filter> {
   Widget _buildFilterControl({
     required IconData icon,
     required String label,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
+    bool enabled = true,
   }) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: .8.w),
@@ -506,7 +508,9 @@ class _FilterState extends State<Filter> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: MyTheme.accent_color, size: 5.w),
+              Icon(icon,
+                  color: enabled ? MyTheme.accent_color : MyTheme.medium_grey,
+                  size: 5.w),
               SizedBox(width: 1.5.w),
               Flexible(
                 child: Text(
@@ -514,7 +518,7 @@ class _FilterState extends State<Filter> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: MyTheme.font_grey,
+                    color: enabled ? MyTheme.font_grey : MyTheme.medium_grey,
                     fontSize: 13.5.sp,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1038,9 +1042,11 @@ class _FilterState extends State<Filter> {
     return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
-          IconButton(
-            icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
-            onPressed: () => Navigator.of(context).pop(),
+          Builder(
+            builder: (context) => IconButton(
+              icon: Icon(Icons.menu_rounded, color: MyTheme.accent_color),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
           ),
           Container(
             width: MediaQuery.of(context).size.width * .6,
@@ -1568,12 +1574,13 @@ class _FilterState extends State<Filter> {
                 //addAutomaticKeepAlives: true,
                 itemCount: _brandList.length,
                 controller: _scrollController,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 1),
-                padding: EdgeInsets.all(8),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 150,
+                  crossAxisSpacing: 2.w,
+                  mainAxisSpacing: 2.w,
+                  mainAxisExtent: 38.w,
+                ),
+                padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.h),
                 physics: NeverScrollableScrollPhysics(),
                 shrinkWrap: true,
                 itemBuilder: (context, index) {

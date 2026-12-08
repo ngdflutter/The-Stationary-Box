@@ -2,6 +2,7 @@ import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/screens/brand_products.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class BrandSquareCard extends StatefulWidget {
   int? id;
@@ -27,40 +28,48 @@ class _BrandSquareCardState extends State<BrandSquareCard> {
         }));
       },
       child: Card(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
+          side: BorderSide(color: const Color(0xffc4c9d8), width: .8),
           borderRadius: BorderRadius.circular(16.0),
         ),
         elevation: 0.0,
         child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: MainAxisSize.max,
             children: <Widget>[
-              Container(
+              Expanded(
+                child: Container(
                   width: double.infinity,
-                  height: ((MediaQuery.of(context).size.width - 24) / 2) * .72,
                   child: ClipRRect(
-                      borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(16), bottom: Radius.zero),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      color: Colors.white,
+                      padding: EdgeInsets.all(1.w),
                       child: FadeInImage.assetNetwork(
                         placeholder: 'assets/placeholder.png',
                         image: AppConfig.BASE_PATH + widget.image!,
-                        fit: BoxFit.scaleDown,
-                      ))),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               Container(
                 height: 40,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  padding: EdgeInsets.fromLTRB(2.w, 1.4.h, 2.w, 1.4.h),
                   child: Text(
                     widget.name!,
-                    textAlign: TextAlign.left,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     maxLines: 2,
                     style: TextStyle(
                         color: MyTheme.font_grey,
-                        fontSize: 14,
-                        height: 1.6,
+                        fontSize: 14.sp,
+                        height: 1.12,
                         fontWeight: FontWeight.bold),
                   ),
                 ),
