@@ -193,7 +193,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
             app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
             key: _scaffoldKey,
-            backgroundColor: const Color(0xfff7f5f2),
+            backgroundColor: const Color(0xfff7f8fc),
             appBar: buildAppBar(statusBarHeight, context),
             drawer: MainDrawer(),
           body: buildModernHomeBody(context),
@@ -284,14 +284,14 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
       padding: EdgeInsets.fromLTRB(5.w, 2.5.h, 5.w, 2.2.h),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xfffff4ec), Color(0xffffffff)],
+          colors: [Color(0xffeef4ff), Color(0xffffffff)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xffd9c8bd).withOpacity(.28),
+          color: const Color(0xff9eb5d7).withOpacity(.24),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -318,15 +318,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                   color: MyTheme.accent_color, size: 6.w),
             ],
           ),
-          SizedBox(height: .5.h),
-          Text(
-            'Find something useful today',
-            style: TextStyle(
-              color: MyTheme.medium_grey,
-              fontSize: 12.5.sp,
-            ),
-          ),
-          SizedBox(height: 2.h),
+          SizedBox(height: 1.6.h),
           GestureDetector(
             onTap: () => Navigator.push(
                 context, MaterialPageRoute(builder: (_) => Filter())),
@@ -342,10 +334,14 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                   Icon(Icons.search_rounded,
                       color: MyTheme.medium_grey, size: 5.5.w),
                   SizedBox(width: 2.5.w),
-                  Text(
-                    'Search products, brands or categories',
-                    style: TextStyle(
-                        color: MyTheme.medium_grey, fontSize: 12.sp),
+                  Expanded(
+                    child: Text(
+                      'Search products, brands or categories',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: MyTheme.medium_grey, fontSize: 12.sp),
+                    ),
                   ),
                 ],
               ),
@@ -397,11 +393,11 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.symmetric(horizontal: 3.w),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 145,
           crossAxisSpacing: 1.5.w,
           mainAxisSpacing: .8.h,
-          childAspectRatio: .70,
+          childAspectRatio: .82,
         ),
         itemBuilder: (_, __) => ShimmerHelper().buildBasicShimmer(),
       );
@@ -420,15 +416,17 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     }
 
     return GridView.builder(
-      itemCount: _featuredCategoryList.length,
+      itemCount: _featuredCategoryList.length > 6
+          ? 6
+          : _featuredCategoryList.length,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.symmetric(horizontal: 3.w),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 145,
         crossAxisSpacing: 1.5.w,
         mainAxisSpacing: .8.h,
-        childAspectRatio: .70,
+        childAspectRatio: .82,
       ),
       itemBuilder: (context, index) {
         final category = _featuredCategoryList[index];
@@ -438,48 +436,47 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                     category_id: category.id,
                     category_name: category.name,
                   ))),
-          child: Column(
-            children: [
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: MyTheme.light_grey, width: .5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(.06),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xffc4c9d8), width: .8),
+            ),
+            padding: EdgeInsets.fromLTRB(2.w, 2.w, 2.w, 1.4.h),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: double.infinity,
+                      color: const Color(0xfff0f1f8),
+                      child: FadeInImage.assetNetwork(
+                        placeholder: 'assets/placeholder.png',
+                        image: AppConfig.BASE_PATH + category.banner,
+                        fit: BoxFit.contain,
+                        imageErrorBuilder: (context, error, stackTrace) =>
+                            Image.asset('assets/placeholder.png',
+                                fit: BoxFit.contain),
                       ),
-                    ],
-                  ),
-                  child: FadeInImage.assetNetwork(
-                    placeholder: 'assets/placeholder.png',
-                    image: AppConfig.BASE_PATH + category.banner,
-                    fit: BoxFit.contain,
-                    imageErrorBuilder: (context, error, stackTrace) =>
-                        Image.asset('assets/placeholder.png',
-                            fit: BoxFit.contain),
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: .8.h),
-              Text(
-                category.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: MyTheme.font_grey,
-                  fontSize: 12.5.sp,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
+                SizedBox(height: 1.4.h),
+                Text(
+                  category.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: MyTheme.font_grey,
+                    fontSize: 13.5.sp,
+                    height: 1.12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -567,7 +564,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                         padding: EdgeInsets.symmetric(
                             horizontal: 1.w, vertical: .8.h),
                         decoration: const BoxDecoration(
-                          color: Color(0xfff8f1fa),
+                          color: const Color(0xffeef3fb),
                           borderRadius: BorderRadius.vertical(
                             bottom: Radius.circular(18),
                           ),
@@ -739,7 +736,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     final shortcuts = <Map<String, dynamic>>[
       {
         'label': 'Categories',
-        'asset': 'assets/top_categories.png',
+        'icon': Icons.grid_view_rounded,
+        'iconColor': MyTheme.accent_color,
         'onTap': () => Navigator.push(context,
             MaterialPageRoute(builder: (_) => CategoryList(
                   is_base_category: true,
@@ -747,65 +745,68 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
       },
       {
         'label': 'Products',
-        'asset': 'assets/brands.png',
+        'icon': Icons.lightbulb_outline_rounded,
+        'iconColor': const Color(0xff5b2808),
         'onTap': () => Navigator.push(context,
             MaterialPageRoute(builder: (_) => Filter(selected_filter: 'product'))),
       },
       {
         'label': 'My orders',
-        'asset': 'assets/top_sellers.png',
+        'icon': Icons.workspace_premium_outlined,
+        'iconColor': const Color(0xff56617f),
         'onTap': () => Navigator.push(context,
             MaterialPageRoute(builder: (_) => OrderList(from_checkout: false))),
       },
       {
         'label': 'WhatsApp',
-        'asset': 'assets/whatsappicon.png',
+        'icon': Icons.chat_bubble_outline_rounded,
+        'iconColor': const Color(0xff075b35),
+        'iconBackground': const Color(0xffe2f4eb),
         'onTap': () => launch(
             'https://wa.me/919099003535?text=Hello,How can i help you?'),
       },
     ];
 
     return Row(
-      children: shortcuts.map((shortcut) {
+      children: shortcuts.asMap().entries.map((entry) {
+        final shortcut = entry.value;
         return Expanded(
           child: GestureDetector(
             onTap: shortcut['onTap'] as VoidCallback,
             child: Container(
-              margin: EdgeInsets.only(right: 2.w),
-              padding: EdgeInsets.symmetric(vertical: 1.5.h),
+              margin: EdgeInsets.only(right: entry.key == shortcuts.length - 1 ? 0 : 2.w),
+              padding: EdgeInsets.symmetric(horizontal: 1.w, vertical: 1.2.h),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: MyTheme.light_grey),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(.04),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xffc4c9d8), width: .8),
               ),
               child: Column(
                 children: [
                   Container(
-                    width: 13.w,
-                    height: 13.w,
-                    padding: EdgeInsets.all(3.w),
-                    decoration: const BoxDecoration(
-                      color: Color(0xfffff5f1),
+                    width: 14.w,
+                    height: 14.w,
+                    decoration: BoxDecoration(
+                      color: shortcut['iconBackground'] ?? const Color(0xfff1f1f9),
                       shape: BoxShape.circle,
                     ),
-                    child: Image.asset(shortcut['asset'] as String),
+                    child: Icon(
+                      shortcut['icon'] as IconData,
+                      color: shortcut['iconColor'] as Color,
+                      size: 7.w,
+                    ),
                   ),
-                  SizedBox(height: .8.h),
-                  Text(
-                    shortcut['label'] as String,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 11.5.sp,
-                      fontWeight: FontWeight.w600,
+                  SizedBox(height: 1.4.h),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      shortcut['label'] as String,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: const Color(0xff20212a),
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -1024,7 +1025,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
           child: Container(
             height: 120,
             width: double.infinity,
-            color: Colors.white,
+                    color: Colors.white,
           ),
         ),
       );
@@ -1119,7 +1120,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
           Text(
             'THE STATIONERY BOX',
             style: TextStyle(
-              color: MyTheme.font_grey,
+              color: MyTheme.accent_color,
               fontSize: 14.sp,
               fontWeight: FontWeight.w800,
               letterSpacing: .8,
@@ -1128,7 +1129,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
           Text(
             'Ideas start here',
             style: TextStyle(
-              color: MyTheme.medium_grey,
+            color: MyTheme.accent_color.withOpacity(.62),
               fontSize: 10.sp,
             ),
           ),
@@ -1184,16 +1185,5 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     );
   }
 
-  Container buildProductLoadingContainer() {
-    return Container(
-      height: _showProductLoadingContainer ? 36 : 0,
-      width: double.infinity,
-      color: Colors.white,
-      child: Center(
-        child: Text(_totalProductData == _featuredProductList.length
-            ? AppLocalizations.of(context)!.common_no_more_products
-            : AppLocalizations.of(context)!.common_loading_more_products),
-      ),
-    );
-  }
+  Widget buildProductLoadingContainer() => const SizedBox.shrink();
 }

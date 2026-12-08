@@ -68,7 +68,7 @@ class _ProductCardState extends State<ProductCard> {
               Expanded(
                 child: Container(
                   width: double.infinity,
-                  color: const Color(0xfff8f1fa),
+                  color: const Color(0xffeef3fb),
                   padding: EdgeInsets.fromLTRB(3.w, 1.2.h, 3.w, 1.h),
                   child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
