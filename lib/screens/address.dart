@@ -2029,14 +2029,11 @@ class _AddressState extends State<Address> {
         ),
       );
     } else if (!_isInitial && _shippingAddressList.length == 0) {
-      return Padding(
-        padding: EdgeInsets.only(top: 5.h),
-        child: EmptyState(
-          title: AppLocalizations.of(context)!.common_no_address_added,
-          subtitle: 'Add a delivery address to continue with your order.',
-          icon: Icons.location_on_outlined,
-          compact: true,
-        ),
+      return EmptyState(
+        centered: true,
+        title: AppLocalizations.of(context)!.common_no_address_added,
+        subtitle: 'Add a delivery address to continue with your order.',
+        icon: Icons.location_on_outlined,
       );
     }
   }

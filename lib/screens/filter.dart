@@ -1556,6 +1556,7 @@ class _FilterState extends State<Filter> {
       );
     } else if (_totalProductData == 0) {
       return EmptyState(
+        centered: true,
         icon: Icons.filter_alt_off_outlined,
         title: AppLocalizations.of(context)!.common_no_product_is_available,
         subtitle: 'Try changing your filters to discover more products.',
@@ -1627,7 +1628,7 @@ class _FilterState extends State<Filter> {
       );
     } else if (_totalBrandData == 0) {
       return EmptyState(
-        compact: true,
+        centered: true,
         icon: Icons.sell_outlined,
         title: AppLocalizations.of(context)!.common_no_brand_is_available,
       );
@@ -1706,7 +1707,7 @@ class _FilterState extends State<Filter> {
       );
     } else if (_totalShopData == 0) {
       return EmptyState(
-        compact: true,
+        centered: true,
         icon: Icons.storefront_outlined,
         title: AppLocalizations.of(context)!.common_no_shop_is_available,
       );

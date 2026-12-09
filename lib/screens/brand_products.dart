@@ -214,6 +214,7 @@ class _BrandProductsState extends State<BrandProducts> {
     } else if (_totalData == 0) {
       return Center(
           child: EmptyState(
+            centered: true,
             icon: Icons.inventory_2_outlined,
             title: AppLocalizations.of(context)!.common_no_data_available,
             subtitle: 'No products are available from this brand yet.',

@@ -288,10 +288,10 @@ class _ShippingInfoState extends State<ShippingInfo> {
   Widget buildShippingInfoList() {
     if (is_logged_in.$ == false) {
       return EmptyState(
+        centered: true,
         icon: Icons.lock_outline_rounded,
         title: AppLocalizations.of(context)!.common_login_warning,
         subtitle: 'Sign in to choose a delivery address.',
-        compact: true,
       );
     }
     if (_isInitial && _shippingAddressList.isEmpty) {
@@ -317,10 +317,10 @@ class _ShippingInfoState extends State<ShippingInfo> {
     }
     if (_shippingAddressList.isEmpty) {
       return EmptyState(
+        centered: true,
         icon: Icons.location_on_outlined,
         title: AppLocalizations.of(context)!.common_no_address_added,
         subtitle: 'Add a delivery address to continue with your order.',
-        compact: true,
       );
     }
 

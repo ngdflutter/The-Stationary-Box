@@ -9,6 +9,7 @@ import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Wishlist extends StatefulWidget {
   @override
@@ -74,7 +75,7 @@ class _WishlistState extends State<Wishlist> {
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: MyTheme.soft_accent_color,
           appBar: buildAppBar(context),
           body: RefreshIndicator(
             color: MyTheme.accent_color,
@@ -84,12 +85,7 @@ class _WishlistState extends State<Wishlist> {
               controller: _mainScrollController,
               physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics()),
-              slivers: [
-                SliverList(
-                    delegate: SliverChildListDelegate([
-                  buildWishlist(),
-                ])),
-              ],
+              slivers: [buildWishlist()],
             ),
           )),
     );
@@ -106,54 +102,64 @@ class _WishlistState extends State<Wishlist> {
         ),
       ),
       title: Text(
-        AppLocalizations.of(context)!.home_screen_featured_categories,
-        style: TextStyle(fontSize: 16, color: MyTheme.accent_color),
+        AppLocalizations.of(context)!.wishlist_screen_my_wishlist,
+        style: TextStyle(
+          fontSize: 18,
+          color: MyTheme.accent_color,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       elevation: 0.0,
       titleSpacing: 0,
     );
   }
 
-  buildWishlist() {
+  Widget buildWishlist() {
     if (is_logged_in.$ == false) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.wishlist_screen_login_warning,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: EmptyState(
+          centered: true,
+          icon: Icons.favorite_border_rounded,
+          title: AppLocalizations.of(context)!.wishlist_screen_login_warning,
+        ),
+      );
     } else if (_wishlistInit == true && _wishlistItems.length == 0) {
-      return SingleChildScrollView(
-        child: ShimmerHelper().buildListShimmer(item_count: 10),
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 2.h),
+          child: ShimmerHelper().buildListShimmer(item_count: 5),
+        ),
       );
     } else if (_wishlistItems.length > 0) {
-      return SingleChildScrollView(
-        child: ListView.builder(
-          itemCount: _wishlistItems.length,
-          scrollDirection: Axis.vertical,
-          physics: NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
-          itemBuilder: (context, index) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 3.0),
+      return SliverPadding(
+        padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 2.5.h),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => Padding(
+              padding: EdgeInsets.only(bottom: 1.4.h),
               child: buildWishListItem(index),
-            );
-          },
+            ),
+            childCount: _wishlistItems.length,
+          ),
         ),
       );
     } else {
-      return EmptyState(
-        compact: true,
-        icon: Icons.favorite_border,
-        title: AppLocalizations.of(context)!.common_no_item_is_available,
-        subtitle: 'Save products here to find them quickly later.',
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: EmptyState(
+          centered: true,
+          icon: Icons.favorite_border_rounded,
+          title: AppLocalizations.of(context)!.common_no_item_is_available,
+          subtitle: 'Save products here to find them quickly later.',
+        ),
       );
     }
   }
 
-  buildWishListItem(index) {
+  Widget buildWishListItem(int index) {
     return InkWell(
+      borderRadius: BorderRadius.circular(20),
       onTap: () {
         Navigator.push(context, MaterialPageRoute(builder: (context) {
           return ProductDetails(
@@ -161,92 +167,87 @@ class _WishlistState extends State<Wishlist> {
           );
         }));
       },
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 12.0, right: 12.0),
-            child: Card(
-              shape: RoundedRectangleBorder(
-                side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
-                borderRadius: BorderRadius.circular(16.0),
-              ),
-              elevation: 0.0,
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: <Widget>[
-                    Container(
-                        width: 100,
-                        height: 100,
-                        child: ClipRRect(
-                            borderRadius: BorderRadius.horizontal(
-                                left: Radius.circular(16), right: Radius.zero),
-                            child: FadeInImage.assetNetwork(
-                              placeholder: 'assets/placeholder.png',
-                              image: AppConfig.BASE_PATH +
-                                  _wishlistItems[index].product.thumbnail_image,
-                              fit: BoxFit.cover,
-                            ))),
-                    Container(
-                      width: 240,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
-                            child: Text(
-                              _wishlistItems[index].product.name,
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 2,
-                              style: TextStyle(
-                                  color: MyTheme.font_grey,
-                                  fontSize: 14,
-                                  height: 1.6,
-                                  fontWeight: FontWeight.w400),
-                            ),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(8, 4, 8, 8),
-                            child: Text(
-                              _wishlistItems[index].product.base_price,
-                              textAlign: TextAlign.left,
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                              style: TextStyle(
-                                  color: MyTheme.accent_color,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ]),
+      child: Container(
+        padding: EdgeInsets.all(3.w),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
+          boxShadow: [
+            BoxShadow(
+              color: MyTheme.accent_color.withOpacity(.04),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
-          ),
-          app_language_rtl.$
-              ? Positioned(
-                  bottom: 8,
-                  left: 12,
-                  child: IconButton(
-                    icon: Icon(Icons.delete_forever_outlined,
-                        color: MyTheme.medium_grey),
-                    onPressed: () {
-                      _onPressRemove(index);
-                    },
-                  ),
-                )
-              : Positioned(
-                  bottom: 8,
-                  right: 12,
-                  child: IconButton(
-                    icon: Icon(Icons.delete_forever_outlined,
-                        color: MyTheme.medium_grey),
-                    onPressed: () {
-                      _onPressRemove(index);
-                    },
+          ],
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: Container(
+                width: 25.w,
+                height: 25.w,
+                color: const Color(0xfff5f7fc),
+                padding: EdgeInsets.all(1.5.w),
+                child: FadeInImage.assetNetwork(
+                  placeholder: 'assets/placeholder.png',
+                  image: AppConfig.BASE_PATH +
+                      _wishlistItems[index].product.thumbnail_image,
+                  fit: BoxFit.contain,
+                  imageErrorBuilder: (_, __, ___) => Icon(
+                    Icons.inventory_2_outlined,
+                    color: MyTheme.medium_grey,
+                    size: 10.w,
                   ),
                 ),
-        ],
+              ),
+            ),
+            SizedBox(width: 3.5.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    _wishlistItems[index].product.name ?? '',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                    style: TextStyle(
+                      color: MyTheme.font_grey,
+                      fontSize: 16.sp,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 1.h),
+                  Text(
+                    _wishlistItems[index].product.base_price ?? '',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: MyTheme.accent_color,
+                      fontSize: 17.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: 1.w),
+            Material(
+              color: const Color(0xffffeeee),
+              shape: const CircleBorder(),
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: AppLocalizations.of(context)!.cart_screen_sure_remove_item,
+                icon: const Icon(Icons.delete_outline_rounded,
+                    color: Color(0xffd64545)),
+                onPressed: () => _onPressRemove(index),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

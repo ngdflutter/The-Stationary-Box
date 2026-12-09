@@ -351,7 +351,7 @@ class _ChatState extends State<Chat> {
       );
     } else if (_totalData == 0) {
       return EmptyState(
-        compact: true,
+        centered: true,
         icon: Icons.chat_bubble_outline,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Your conversation history will appear here.',

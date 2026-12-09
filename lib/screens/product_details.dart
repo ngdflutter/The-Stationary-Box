@@ -747,7 +747,7 @@ class _ProductDetailsState extends State<ProductDetails> {
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
           bottomNavigationBar: buildBottomAppBar(context, _addedToCartSnackbar),
-          backgroundColor: const Color(0xfff7f8fc),
+          backgroundColor: MyTheme.soft_accent_color,
           appBar: buildAppBar(statusBarHeight, context),
           body: RefreshIndicator(
             color: MyTheme.accent_color,
@@ -763,7 +763,7 @@ class _ProductDetailsState extends State<ProductDetails> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       16.0,
-                      0.0,
+                      4.0,
                       16.0,
                       0.0,
                     ),
@@ -780,66 +780,52 @@ class _ProductDetailsState extends State<ProductDetails> {
                         0.0,
                       ),
                       child: _productDetails != null
-                          ? Text(
-                              _productDetails.name,
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  color: MyTheme.font_grey,
-                                  fontWeight: FontWeight.w600),
-                              maxLines: 2,
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _productDetails.name,
+                                    style: TextStyle(
+                                        fontSize: 20.sp,
+                                        color: MyTheme.font_grey,
+                                        fontWeight: FontWeight.w700),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                SizedBox(width: 3.w),
+                                buildRatingAndWishButtonRow(),
+                              ],
                             )
                           : ShimmerHelper().buildBasicShimmer(
                               height: 30.0,
                             )),
                 ])),
-                SliverList(
-                    delegate: SliverChildListDelegate([
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      16.0,
-                      8.0,
-                      16.0,
-                      0.0,
-                    ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                     child: _productDetails != null
-                        ? buildRatingAndWishButtonRow()
-                        : ShimmerHelper().buildBasicShimmer(
-                            height: 30.0,
-                          ),
+                        ? buildProductInfoCard(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_productDetails.brand.id > 0) ...[
+                                  buildBrandRow(),
+                                  const SizedBox(height: 6),
+                                  Divider(
+                                    height: 1,
+                                    color: MyTheme.accent_color.withOpacity(.1),
+                                  ),
+                                  const SizedBox(height: 6),
+                                ],
+                                buildMainPriceRow(),
+                              ],
+                            ),
+                          )
+                        : ShimmerHelper().buildBasicShimmer(height: 68),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      16.0,
-                      16.0,
-                      16.0,
-                      0.0,
-                    ),
-                    child: _productDetails != null
-                        ? buildBrandRow()
-                        : ShimmerHelper().buildBasicShimmer(
-                            height: 50.0,
-                          ),
-                  ),
-                  Divider(
-                    height: 24.0,
-                  ),
-                ])),
-                SliverList(
-                    delegate: SliverChildListDelegate([
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      16.0,
-                      8.0,
-                      16.0,
-                      0.0,
-                    ),
-                    child: _productDetails != null
-                        ? buildMainPriceRow()
-                        : ShimmerHelper().buildBasicShimmer(
-                            height: 30.0,
-                          ),
-                  ),
-                ])),
+                ),
                 SliverList(
                     delegate: SliverChildListDelegate([
                   AddonConfig.club_point_addon_installed
@@ -858,7 +844,7 @@ class _ProductDetailsState extends State<ProductDetails> {
                         )
                       : Container(),
                   Divider(
-                    height: 24.0,
+                    height: 16.0,
                   ),
                 ])),
                 SliverList(
@@ -871,7 +857,7 @@ class _ProductDetailsState extends State<ProductDetails> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       16.0,
-                      16.0,
+                      8.0,
                       16.0,
                       0.0,
                     ),
@@ -884,41 +870,23 @@ class _ProductDetailsState extends State<ProductDetails> {
                           ),
                   ),
                 ),
-                SliverList(
-                    delegate: SliverChildListDelegate([
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      16.0,
-                      8.0,
-                      16.0,
-                      0.0,
-                    ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: _productDetails != null
-                        ? buildQuantityRow()
-                        : ShimmerHelper().buildBasicShimmer(
-                            height: 30.0,
-                          ),
+                        ? buildProductInfoCard(
+                            child: Row(
+                              children: [
+                                Expanded(child: buildTotalPriceRow()),
+                                SizedBox(width: 3.w),
+                                buildQuantityRow(),
+                              ],
+                            ),
+                          )
+                        : ShimmerHelper().buildBasicShimmer(height: 68.0),
                   ),
-                ])),
-                SliverList(
-                    delegate: SliverChildListDelegate([
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      16.0,
-                      16.0,
-                      16.0,
-                      0.0,
-                    ),
-                    child: _productDetails != null
-                        ? buildTotalPriceRow()
-                        : ShimmerHelper().buildBasicShimmer(
-                            height: 30.0,
-                          ),
-                  ),
-                  Divider(
-                    height: 24.0,
-                  ),
-                ])),
+                ),
+                SliverToBoxAdapter(child: SizedBox(height: .8.h)),
                 SliverList(
                     delegate: SliverChildListDelegate([
                   Padding(
@@ -929,13 +897,13 @@ class _ProductDetailsState extends State<ProductDetails> {
                       0.0,
                     ),
                     child: _productDetails != null
-                        ? buildSellerRow(context)
+                        ? buildProductInfoCard(child: buildSellerRow(context))
                         : ShimmerHelper().buildBasicShimmer(
                             height: 50.0,
                           ),
                   ),
                   Divider(
-                    height: 24,
+                    height: 16,
                   ),
                 ])),
                 SliverList(
@@ -952,19 +920,15 @@ class _ProductDetailsState extends State<ProductDetails> {
                             .product_details_screen_description,
                         style: TextStyle(
                             color: MyTheme.font_grey,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600),
+                          fontSize: 16.sp,
+                          fontWeight: FontWeight.w700),
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        8.0,
-                        0.0,
-                        8.0,
-                        8.0,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: _productDetails != null
-                          ? buildExpandableDescription()
+                          ? buildProductInfoCard(
+                              child: buildExpandableDescription())
                           : Padding(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8.0, vertical: 8.0),
@@ -1262,6 +1226,19 @@ class _ProductDetailsState extends State<ProductDetails> {
     );
   }
 
+  Widget buildProductInfoCard({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.2.h),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.1)),
+      ),
+      child: child,
+    );
+  }
+
   Row buildSellerRow(BuildContext context) {
     //print("sl:" + AppConfig.BASE_PATH + _productDetails.shop_logo);
     return Row(
@@ -1288,8 +1265,7 @@ class _ProductDetailsState extends State<ProductDetails> {
                   ),
                 ),
               ),
-        Container(
-          width: MediaQuery.of(context).size.width * (.5),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1329,92 +1305,91 @@ class _ProductDetailsState extends State<ProductDetails> {
                       .product_details_screen_chat_with_seller,
                   style: TextStyle(
                       decoration: TextDecoration.underline,
-                      color: Color.fromRGBO(7, 101, 136, 1),
-                      fontSize: 12,
+                      color: MyTheme.accent_color,
+                      fontSize: 13.sp,
                       fontWeight: FontWeight.w600),
                 ),
               ),
             ),
-            Icon(Icons.message, size: 16, color: Color.fromRGBO(7, 101, 136, 1))
+            Icon(Icons.message_outlined,
+                size: 18, color: MyTheme.accent_color)
           ],
         ))
       ],
     );
   }
 
-  Row buildTotalPriceRow() {
-    return Row(
+  Widget buildTotalPriceRow() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: app_language_rtl.$
-              ? EdgeInsets.only(left: 8.0)
-              : EdgeInsets.only(right: 8.0),
-          child: Container(
-            width: 75,
-            child: Text(
-              AppLocalizations.of(context)!.product_details_screen_total_price,
-              style: TextStyle(color: Color.fromRGBO(153, 153, 153, 1)),
+        Text(
+          AppLocalizations.of(context)!.product_details_screen_total_price,
+          style: TextStyle(
+            color: MyTheme.medium_grey,
+            fontSize: 12.5.sp,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(height: .3.h),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '${_productDetails.currency_symbol} $_totalPrice',
+            style: TextStyle(
+              color: MyTheme.accent_color,
+              fontSize: 20.sp,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
-        Text(
-          _productDetails.currency_symbol + "  " + _totalPrice.toString(),
-          style: TextStyle(
-              color: MyTheme.accent_color,
-              fontSize: 18.0,
-              fontWeight: FontWeight.w600),
-        )
       ],
     );
   }
 
-  Row buildQuantityRow() {
-    return Row(
+  Widget buildQuantityRow() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Padding(
-          padding: app_language_rtl.$
-              ? EdgeInsets.only(left: 8.0)
-              : EdgeInsets.only(right: 8.0),
-          child: Container(
-            width: 75,
-            child: Text(
-              AppLocalizations.of(context)!.product_details_screen_quantity,
-              style: TextStyle(color: Color.fromRGBO(153, 153, 153, 1)),
-            ),
+        Text(
+          AppLocalizations.of(context)!.product_details_screen_quantity,
+          style: TextStyle(
+            color: MyTheme.medium_grey,
+            fontSize: 12.5.sp,
+            fontWeight: FontWeight.w500,
           ),
         ),
+        SizedBox(height: .3.h),
         Container(
           height: 36,
-          width: 120,
+          width: 108,
           decoration: BoxDecoration(
-              border:
-                  Border.all(color: Color.fromRGBO(222, 222, 222, 1), width: 1),
-              borderRadius: BorderRadius.circular(36.0),
-              color: Colors.white),
+            color: const Color(0xffe8eef8),
+            border: Border.all(
+              color: MyTheme.accent_color.withOpacity(.15),
+              width: 1,
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            mainAxisSize: MainAxisSize.max,
             children: [
               buildQuantityDownButton(),
-              Container(
-                  width: 36,
-                  child: Center(
-                      child: Text(
-                    _quantity.toString(),
-                    style: TextStyle(fontSize: 18, color: MyTheme.dark_grey),
-                  ))),
-              buildQuantityUpButton()
+              Text(
+                _quantity.toString(),
+                style: TextStyle(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w600,
+                  color: MyTheme.accent_color,
+                ),
+              ),
+              buildQuantityUpButton(),
             ],
           ),
         ),
-        // Padding(
-        //   padding: const EdgeInsets.symmetric(horizontal: 8.0),
-        //   child: Text(
-        //     "(${_stock} ${AppLocalizations.of(context).product_details_screen_available})",
-        //     style: TextStyle(
-        //         color: Color.fromRGBO(152, 152, 153, 1), fontSize: 14),
-        //   ),
-        // ),
       ],
     );
   }
@@ -1512,7 +1487,7 @@ class _ProductDetailsState extends State<ProductDetails> {
       physics: NeverScrollableScrollPhysics(),
       itemBuilder: (context, index) {
         return Padding(
-          padding: const EdgeInsets.only(bottom: 8.0),
+          padding: const EdgeInsets.only(bottom: 4.0),
           child: buildChoiceOpiton(_productDetails.choice_options, index),
         );
       },
@@ -1523,7 +1498,7 @@ class _ProductDetailsState extends State<ProductDetails> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         16.0,
-        8.0,
+        4.0,
         16.0,
         0.0,
       ),
@@ -1542,7 +1517,7 @@ class _ProductDetailsState extends State<ProductDetails> {
             ),
           ),
           Container(
-            height: 40,
+            height: 36,
             width: MediaQuery.of(context).size.width - (75 + 40),
             child: Scrollbar(
               controller: _variantScrollController,
@@ -1622,7 +1597,7 @@ class _ProductDetailsState extends State<ProductDetails> {
           ),
         ),
         Container(
-          height: 40,
+          height: 36,
           width: MediaQuery.of(context).size.width - (75 + 40),
           child: Scrollbar(
             controller: _colorScrollController,
@@ -1735,12 +1710,12 @@ class _ProductDetailsState extends State<ProductDetails> {
           padding: app_language_rtl.$
               ? EdgeInsets.only(left: 8.0)
               : EdgeInsets.only(right: 8.0),
-          child: Container(
-            width: 75,
-            child: Text(
-              AppLocalizations.of(context)!.product_details_screen_price,
-              style: TextStyle(color: Color.fromRGBO(153, 153, 153, 1)),
-            ),
+          child: Text(
+            AppLocalizations.of(context)!.product_details_screen_price,
+            style: TextStyle(
+                color: MyTheme.medium_grey,
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w500),
           ),
         ),
         _productDetails.has_discount
@@ -1758,8 +1733,8 @@ class _ProductDetailsState extends State<ProductDetails> {
           _singlePriceString,
           style: TextStyle(
               color: MyTheme.accent_color,
-              fontSize: 18.0,
-              fontWeight: FontWeight.w600),
+              fontSize: 20.sp,
+              fontWeight: FontWeight.w700),
         )
       ],
     );
@@ -1806,128 +1781,130 @@ class _ProductDetailsState extends State<ProductDetails> {
     );
   }
 
-  buildBottomAppBar(BuildContext context, _addedToCartSnackbar) {
-    return Builder(builder: (BuildContext context) {
-      return BottomAppBar(
-        child: SafeArea(
-          top: false,
+  Widget buildBottomAppBar(BuildContext context, _addedToCartSnackbar) {
+    return BottomAppBar(
+      color: MyTheme.soft_accent_color,
+      elevation: 0,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(4.w, 1.h, 4.w, 1.h),
           child: SizedBox(
-            height: 8.h,
+            height: 6.5.h,
             child: stock == 0
-              ? Container(
-                  decoration: BoxDecoration(color: MyTheme.accent_color),
-                  child: Center(
-                      child: Text(
-                    "Out of Stock",
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600),
-                  )))
-              : Row(
-                  children: [
-                    Expanded(
-                      child: MaterialButton(
-                        height: 8.h,
-                        color: MyTheme.golden,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(0.0),
-                        ),
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .product_details_screen_button_add_to_cart,
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w600),
-                        ),
-                        onPressed: () {
-                          onPressAddToCart(context, _addedToCartSnackbar);
-                        },
-                      ),
+                ? Container(
+                    decoration: BoxDecoration(
+                      color: MyTheme.accent_color,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    SizedBox(
-                      width: 0.3.w,
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'Out of Stock',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700),
                     ),
-                    Expanded(
-                      child: MaterialButton(
-                        height: 8.h,
-                        color: MyTheme.accent_color,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(0.0),
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () =>
+                              onPressAddToCart(context, _addedToCartSnackbar),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: MyTheme.accent_color,
+                            elevation: 1,
+                            padding: EdgeInsets.symmetric(horizontal: 2.w),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(
+                                color: MyTheme.accent_color.withOpacity(.22),
+                              ),
+                            ),
+                            textStyle: TextStyle(
+                              fontSize: 13.5.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_shopping_cart_rounded, size: 18),
+                              SizedBox(width: 1.5.w),
+                              Flexible(
+                                child: Text(
+                                  AppLocalizations.of(context)!
+                                      .product_details_screen_button_add_to_cart,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .product_details_screen_button_buy_now,
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w600),
-                        ),
-                        onPressed: () {
-                          onPressBuyNow(context);
-                        },
                       ),
-                    )
-                  ],
-                ),
+                      SizedBox(width: 3.w),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => onPressBuyNow(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: MyTheme.accent_color,
+                            foregroundColor: Colors.white,
+                            elevation: 3,
+                            padding: EdgeInsets.symmetric(horizontal: 2.w),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16)),
+                            textStyle: TextStyle(
+                              fontSize: 13.5.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.bolt_rounded, size: 19),
+                              SizedBox(width: 1.5.w),
+                              Flexible(
+                                child: Text(
+                                  AppLocalizations.of(context)!
+                                      .product_details_screen_button_buy_now,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
-      );
-    });
+      ),
+    );
   }
 
-  buildRatingAndWishButtonRow() {
-    return Row(
-      children: [
-        // RatingBar(
-        //   itemSize: 18.0,
-        //   ignoreGestures: true,
-        //   initialRating: double.parse(_productDetails.rating.toString()),
-        //   direction: Axis.horizontal,
-        //   allowHalfRating: false,
-        //   itemCount: 5,
-        //   ratingWidget: RatingWidget(
-        //     full: Icon(FontAwesome.star, color: Colors.amber),
-        //     empty:
-        //         Icon(FontAwesome.star, color: Color.fromRGBO(224, 224, 225, 1)),
-        //   ),
-        //   itemPadding: EdgeInsets.only(right: 1.0),
-        //   onRatingUpdate: (rating) {
-        //     //print(rating);
-        //   },
-        // ),
-        // Padding(
-        //   padding: const EdgeInsets.symmetric(horizontal: 4.0),
-        //   child: Text(
-        //     "(" + _productDetails.rating_count.toString() + ")",
-        //     style: TextStyle(
-        //         color: Color.fromRGBO(152, 152, 153, 1), fontSize: 14),
-        //   ),
-        // ),
-        Spacer(),
-        _isInWishList
-            ? InkWell(
-                onTap: () {
-                  onWishTap();
-                },
-                child: Icon(
-                  Icons.east,
-                  color: MyTheme.accent_color,
-                  size: 5.w,
-                ),
-              )
-            : InkWell(
-                onTap: () {
-                  onWishTap();
-                },
-                child: Icon(
-                  Icons.east,
-                  color: MyTheme.accent_color,
-                  size: 5.w,
-                ),
-              )
-      ],
+  Widget buildRatingAndWishButtonRow() {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Material(
+        color: MyTheme.soft_accent_color,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onWishTap,
+          child: Padding(
+            padding: EdgeInsets.all(3.w),
+            child: Icon(
+              _isInWishList ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              color: MyTheme.accent_color,
+              size: 6.w,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -2238,13 +2215,16 @@ class _ProductDetailsState extends State<ProductDetails> {
               : null,
           child: Container(
             width: double.infinity,
-            height: 31.h,
+          height: (MediaQuery.sizeOf(context).height * .26)
+                .clamp(180.0, 280.0)
+                .toDouble(),
             decoration: BoxDecoration(
-              color: const Color(0xfff0f1f8),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xffc4c9d8), width: .8),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                  color: MyTheme.accent_color.withOpacity(.12), width: 1),
             ),
-            padding: EdgeInsets.all(2.w),
+            padding: EdgeInsets.all(3.w),
             child: hasImage
                 ? FadeInImage.assetNetwork(
                     placeholder: 'assets/placeholder_rectangle.png',
@@ -2259,9 +2239,9 @@ class _ProductDetailsState extends State<ProductDetails> {
           ),
         ),
         if (_productImageList.length > 1) ...[
-          SizedBox(height: 1.2.h),
+          SizedBox(height: .8.h),
           SizedBox(
-            height: 8.h,
+            height: 5.5.h,
             child: ListView.separated(
               controller: _imageScrollController,
               scrollDirection: Axis.horizontal,

@@ -643,7 +643,7 @@ class _OrderListState extends State<OrderList> {
       );
     } else if (_totalData == 0) {
       return EmptyState(
-        compact: true,
+        centered: true,
         icon: Icons.receipt_long_outlined,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Your orders will appear here after checkout.',

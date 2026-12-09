@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/screens/product_details.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
+import 'package:active_ecommerce_flutter/repositories/wishlist_repository.dart';
+import 'package:active_ecommerce_flutter/custom/toast_component.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import '../l10n/app_localizations.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
 class ProductCard extends StatefulWidget {
@@ -12,6 +16,7 @@ class ProductCard extends StatefulWidget {
   String? main_price;
   String? stroked_price;
   bool? has_discount;
+  bool showWishlistButton;
 
   ProductCard(
       {Key? key,
@@ -20,7 +25,8 @@ class ProductCard extends StatefulWidget {
       this.name,
       this.main_price,
       this.stroked_price,
-      this.has_discount})
+      this.has_discount,
+      this.showWishlistButton = false})
       : super(key: key);
 
   @override
@@ -28,6 +34,51 @@ class ProductCard extends StatefulWidget {
 }
 
 class _ProductCardState extends State<ProductCard> {
+  bool _isWishlisted = false;
+  bool _wishlistBusy = false;
+
+  Future<void> _toggleWishlist() async {
+    if (_wishlistBusy) return;
+    if (!is_logged_in.$) {
+      ToastComponent.showDialog(
+        AppLocalizations.of(context)!.common_login_warning,
+        context,
+        gravity: ToastGravity.CENTER,
+        duration: Toast.LENGTH_LONG,
+      );
+      return;
+    }
+
+    setState(() => _wishlistBusy = true);
+    try {
+      final response = _isWishlisted
+          ? await WishListRepository().remove(product_id: widget.id)
+          : await WishListRepository().add(product_id: widget.id);
+      if (!mounted) return;
+      setState(() {
+        _isWishlisted = response.is_in_wishlist ?? !_isWishlisted;
+        _wishlistBusy = false;
+      });
+      if (response.message?.isNotEmpty == true) {
+        ToastComponent.showDialog(
+          response.message!,
+          context,
+          gravity: ToastGravity.BOTTOM,
+          duration: Toast.LENGTH_SHORT,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _wishlistBusy = false);
+      ToastComponent.showDialog(
+        'Could not update wishlist. Please try again.',
+        context,
+        gravity: ToastGravity.BOTTOM,
+        duration: Toast.LENGTH_SHORT,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -86,28 +137,66 @@ class _ProductCardState extends State<ProductCard> {
                       ),
                     ),
                     SizedBox(height: .4.h),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          widget.main_price!,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: MyTheme.accent_color,
-                            fontSize: 15.5.sp,
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.main_price!,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: MyTheme.accent_color,
+                                  fontSize: 15.5.sp,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (widget.has_discount!)
+                                Text(
+                                  widget.stroked_price!,
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    decoration: TextDecoration.lineThrough,
+                                    color: MyTheme.medium_grey,
+                                    fontSize: 12.sp,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        if (widget.has_discount!)
-                          Text(
-                            widget.stroked_price!,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style: TextStyle(
-                              decoration: TextDecoration.lineThrough,
-                              color: MyTheme.medium_grey,
-                              fontSize: 12.sp,
+                        if (widget.showWishlistButton)
+                          Material(
+                            color: const Color(0xffe8eef8),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _wishlistBusy ? null : _toggleWishlist,
+                              child: SizedBox(
+                                width: 9.w,
+                                height: 9.w,
+                                child: Center(
+                                  child: _wishlistBusy
+                                      ? SizedBox(
+                                          width: 4.w,
+                                          height: 4.w,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: MyTheme.accent_color,
+                                          ),
+                                        )
+                                      : Icon(
+                                          _isWishlisted
+                                              ? Icons.favorite_rounded
+                                              : Icons.favorite_border_rounded,
+                                          color: MyTheme.accent_color,
+                                          size: 5.w,
+                                        ),
+                                ),
+                              ),
                             ),
                           ),
                       ],

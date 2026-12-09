@@ -11,7 +11,7 @@ import 'package:active_ecommerce_flutter/screens/wishlist.dart';
 
 import 'package:active_ecommerce_flutter/screens/login.dart';
 import 'package:active_ecommerce_flutter/screens/messenger_list.dart';
-import 'package:active_ecommerce_flutter/screens/wallet.dart';
+// import 'package:active_ecommerce_flutter/screens/wallet.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/auth_helper.dart';
@@ -97,11 +97,12 @@ class _MainDrawerState extends State<MainDrawer> {
                         Navigator.push(context,
                             MaterialPageRoute(builder: (_) => MessengerList()));
                       }),
-                      _drawerTile(Icons.account_balance_wallet_outlined,
-                          AppLocalizations.of(context)!.main_drawer_wallet, () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => Wallet()));
-                      }),
+                      // Wallet drawer entry temporarily disabled:
+                      // _drawerTile(Icons.account_balance_wallet_outlined,
+                      //     AppLocalizations.of(context)!.main_drawer_wallet, () {
+                      //   Navigator.push(context,
+                      //       MaterialPageRoute(builder: (_) => Wallet()));
+                      // }),
                       _drawerTile(Icons.support_agent_outlined, 'Contact Us', () {
                         Navigator.push(context,
                             MaterialPageRoute(builder: (_) => ContactUsScreen()));

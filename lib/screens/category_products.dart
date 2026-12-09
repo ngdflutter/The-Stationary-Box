@@ -172,13 +172,15 @@ class _CategoryProductsState extends State<CategoryProducts> {
                   name: _productList[index].name,
                   main_price: _productList[index].main_price,
                   stroked_price: _productList[index].stroked_price,
-                  has_discount: _productList[index].has_discount);
+                  has_discount: _productList[index].has_discount,
+                  showWishlistButton: true);
             },
           ),
         ),
       );
     } else if (_totalData == 0) {
       return EmptyState(
+        centered: true,
         icon: Icons.shopping_bag_outlined,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Try another category or check back soon.',

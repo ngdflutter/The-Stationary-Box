@@ -384,6 +384,7 @@ class _OrderDetailsState extends State<OrderDetails> {
               physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics()),
               slivers: [
+                /* Order progress UI temporarily disabled.
                 SliverToBoxAdapter(
                   child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -391,10 +392,11 @@ class _OrderDetailsState extends State<OrderDetails> {
                           ? buildTimeLineTiles()
                           : buildTimeLineShimmer()),
                 ),
+                */
                 SliverList(
                     delegate: SliverChildListDelegate([
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: _orderDetails != null
                         ? buildOrderDetailsTopCard()
                         : ShimmerHelper().buildBasicShimmer(height: 150.0),
@@ -403,7 +405,7 @@ class _OrderDetailsState extends State<OrderDetails> {
                 SliverList(
                     delegate: SliverChildListDelegate([
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
                     child: Row(
                       children: [
                         Icon(Icons.inventory_2_outlined,
@@ -421,7 +423,7 @@ class _OrderDetailsState extends State<OrderDetails> {
                     ),
                   ),
                   Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                       child: _orderedItemList.length == 0 && _orderItemsInit
                           ? ShimmerHelper().buildBasicShimmer(height: 100.0)
                           : (_orderedItemList.length > 0
@@ -434,6 +436,7 @@ class _OrderDetailsState extends State<OrderDetails> {
                                     style: TextStyle(color: MyTheme.font_grey),
                                   ),
                                 ))),
+                  /* Track Your Order UI temporarily disabled.
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                     child: Row(
@@ -470,11 +473,12 @@ class _OrderDetailsState extends State<OrderDetails> {
                       ],
                     ),
                   )
+                  */
                 ])),
                 SliverList(
                     delegate: SliverChildListDelegate([
                   Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     child: buildBottomSection(),
                   )
                 ])),
@@ -772,7 +776,6 @@ class _OrderDetailsState extends State<OrderDetails> {
   Widget buildOrderedProductItemsCard(int index) {
     final item = _orderedItemList[index];
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -856,7 +859,7 @@ class _OrderDetailsState extends State<OrderDetails> {
         shrinkWrap: true,
         itemBuilder: (context, index) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 4.0),
+            padding: const EdgeInsets.only(bottom: 12.0),
             child: buildOrderedProductItemsCard(index),
           );
         },

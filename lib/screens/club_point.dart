@@ -214,7 +214,7 @@ backgroundColor: Colors.white,
       );
     } else if (_totalData == 0) {
       return EmptyState(
-        compact: true,
+        centered: true,
         icon: Icons.stars_outlined,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Earn points with your purchases and activities.',

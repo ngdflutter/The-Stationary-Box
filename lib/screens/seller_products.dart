@@ -214,6 +214,7 @@ backgroundColor: Colors.white,
        );
      }else if (_totalData == 0) {
        return EmptyState(
+         centered: true,
          icon: Icons.inventory_2_outlined,
          title: AppLocalizations.of(context)!.common_no_data_available,
          subtitle: 'This seller has no products available right now.',

@@ -166,7 +166,7 @@ class _RefundRequestState extends State<RefundRequest> {
       );
     } else if (_totalData == 0) {
       return EmptyState(
-        compact: true,
+        centered: true,
         icon: Icons.receipt_long_outlined,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Refund requests will appear here when you create one.',

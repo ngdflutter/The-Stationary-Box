@@ -9,38 +9,39 @@ class EmptyState extends StatelessWidget {
     this.subtitle,
     this.icon = Icons.inventory_2_outlined,
     this.compact = false,
+    this.centered = false,
   }) : super(key: key);
 
   final String title;
   final String? subtitle;
   final IconData icon;
   final bool compact;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = compact ? 9.w : 16.w;
-    return Center(
-      child: Padding(
+    final iconSize = compact ? 10.w : 17.w;
+    final content = Padding(
         padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: compact ? 18.w : 28.w,
-              height: compact ? 18.w : 28.w,
+              width: compact ? 20.w : 30.w,
+              height: compact ? 20.w : 30.w,
               decoration: BoxDecoration(
                 color: MyTheme.soft_accent_color,
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: iconSize, color: MyTheme.accent_color),
             ),
-            SizedBox(height: compact ? 1.5.h : 2.h),
+            SizedBox(height: compact ? 1.8.h : 2.2.h),
             Text(
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: MyTheme.font_grey,
-                fontSize: compact ? 15.sp : 17.sp,
+                fontSize: compact ? 16.sp : 18.sp,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -51,14 +52,27 @@ class EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: MyTheme.medium_grey,
-                  fontSize: compact ? 12.5.sp : 13.5.sp,
+                  fontSize: compact ? 13.5.sp : 14.sp,
                   height: 1.35,
                 ),
               ),
             ],
           ],
         ),
-      ),
+      );
+
+    if (!centered) return Center(child: content);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height * .72;
+        return SizedBox(
+          height: height,
+          child: Center(child: content),
+        );
+      },
     );
   }
 }

@@ -549,10 +549,10 @@ class _CartState extends State<Cart> {
   Widget buildCartSellerList() {
     if (is_logged_in.$ == false) {
       return EmptyState(
+        centered: true,
         icon: Icons.lock_outline_rounded,
         title: AppLocalizations.of(context)!.cart_screen_please_log_in,
         subtitle: 'Sign in to view and manage your cart.',
-        compact: true,
       );
     }
     if (_isInitial && _shopList.isEmpty) {
@@ -561,7 +561,7 @@ class _CartState extends State<Cart> {
     }
     if (_shopList.isEmpty) {
       return EmptyState(
-        compact: true,
+        centered: true,
         icon: Icons.shopping_cart_outlined,
         title: AppLocalizations.of(context)!.cart_screen_cart_empty,
         subtitle: 'Your selected stationery will appear here.',
@@ -677,14 +677,14 @@ class _CartState extends State<Cart> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: MyTheme.font_grey,
-                            fontSize: 14.sp,
-                            height: 1.25,
+                            fontSize: 16.sp,
+                            height: 1.18,
                             fontWeight: FontWeight.w600)),
-                    SizedBox(height: .8.h),
+                    SizedBox(height: .6.h),
                     Text('${item.currency_symbol}${item.price} / unit',
                         style: TextStyle(
                             color: MyTheme.accent_color,
-                            fontSize: 12.sp,
+                            fontSize: 14.sp,
                             fontWeight: FontWeight.w500)),
                   ],
                 ),
@@ -709,12 +709,12 @@ class _CartState extends State<Cart> {
                 children: [
                   Text('Item total',
                       style: TextStyle(
-                          color: MyTheme.medium_grey, fontSize: 11.sp)),
+                          color: MyTheme.medium_grey, fontSize: 13.sp)),
                   SizedBox(height: .2.h),
                   Text('${item.currency_symbol}$itemTotal',
                       style: TextStyle(
                           color: MyTheme.accent_color,
-                          fontSize: 15.sp,
+                          fontSize: 17.sp,
                           fontWeight: FontWeight.w700)),
                 ],
               ),
@@ -728,7 +728,7 @@ class _CartState extends State<Cart> {
                 child: Text('${item.quantity}',
                     style: TextStyle(
                         color: MyTheme.font_grey,
-                        fontSize: 14.sp,
+                        fontSize: 16.sp,
                         fontWeight: FontWeight.w700)),
               ),
               _quantityControl(
