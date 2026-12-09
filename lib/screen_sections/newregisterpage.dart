@@ -21,26 +21,33 @@ class _NewRegisterpageState extends State<NewRegisterpage> {
 
   String? name;
   String? phone;
+  bool _isLoading = false;
 
   onPressSignUp(String name, phone) async {
-    var signupotpResponse =
-        await SignupOtpRepository().getSignupOtpResponse(name, phone);
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      var signupotpResponse =
+          await SignupOtpRepository().getSignupOtpResponse(name, phone);
+      if (!mounted) return;
 
-    if (signupotpResponse.success == false) {
-      ToastComponent.showDialog(
-        signupotpResponse.message!, context,
-        // gravity: Toast.CENTER, duration: Toast.LENGTH_LONG
-      );
-    } else {
-      ToastComponent.showDialog(
-        signupotpResponse.message!, context,
-        // gravity: Toast.CENTER, duration: Toast.LENGTH_LONG
-      );
-      int intValue = signupotpResponse.userId!;
-      String stringValue = intValue.toString();
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return NewOtpScreen(userid: stringValue);
-      }));
+      if (signupotpResponse.success == false) {
+        ToastComponent.showDialog(signupotpResponse.message!, context);
+      } else {
+        ToastComponent.showDialog(signupotpResponse.message!, context);
+        int intValue = signupotpResponse.userId!;
+        String stringValue = intValue.toString();
+        Navigator.push(context, MaterialPageRoute(builder: (context) {
+          return NewOtpScreen(userid: stringValue);
+        }));
+      }
+    } catch (_) {
+      if (mounted) {
+        ToastComponent.showDialog(
+            'Could not create the account. Please try again.', context);
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -95,6 +102,7 @@ class _NewRegisterpageState extends State<NewRegisterpage> {
                       SizedBox(height: 2.5.h),
                       AuthPrimaryButton(
                         label: 'Create account',
+                        isLoading: _isLoading,
                         onTap: () {
                           final form = _formKey.currentState;
                           if (form != null && form.validate()) {

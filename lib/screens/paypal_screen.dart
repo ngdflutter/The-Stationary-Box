@@ -56,7 +56,7 @@ class _PaypalScreenState extends State<PaypalScreen> {
 
     if (orderCreateResponse.result == false) {
       ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -74,7 +74,7 @@ class _PaypalScreenState extends State<PaypalScreen> {
 
     if (paypalUrlResponse.result == false) {
       ToastComponent.showDialog(paypalUrlResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -111,13 +111,13 @@ class _PaypalScreenState extends State<PaypalScreen> {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
         Navigator.pop(context);
       } else if (responseJSON["result"] == true) {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
 
         if (widget.payment_type == "cart_payment") {
           Navigator.push(context, MaterialPageRoute(builder: (context) {
@@ -168,7 +168,7 @@ class _PaypalScreenState extends State<PaypalScreen> {
                 getData();
               } else if (page.contains("/paypal/payment/cancel")) {
                 ToastComponent.showDialog("Payment cancelled", context,
-                    gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+                    gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
                 Navigator.of(context).pop();
                 return;
               }

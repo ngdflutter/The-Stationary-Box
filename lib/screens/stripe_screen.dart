@@ -49,7 +49,7 @@ class _StripeScreenState extends State<StripeScreen> {
 
     if (orderCreateResponse.result == false) {
       ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -82,13 +82,13 @@ class _StripeScreenState extends State<StripeScreen> {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
         Navigator.pop(context);
       } else if (responseJSON["result"] == true) {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
         if (widget.payment_type == "cart_payment") {
           Navigator.push(context, MaterialPageRoute(builder: (context) {
             return OrderList(from_checkout: true);
@@ -139,7 +139,7 @@ class _StripeScreenState extends State<StripeScreen> {
                 ToastComponent.showDialog(
                     AppLocalizations.of(context)!.common_payment_cancelled,
                     context,
-                    gravity: ToastGravity.CENTER,
+                    gravity: ToastGravity.BOTTOM,
                     duration: Toast.LENGTH_LONG);
                 Navigator.of(context).pop();
                 return;

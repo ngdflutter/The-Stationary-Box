@@ -1788,9 +1788,9 @@ class _ProductDetailsState extends State<ProductDetails> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(4.w, 1.h, 4.w, 1.h),
+          padding: EdgeInsets.fromLTRB(4.w, .25.h, 4.w, .25.h),
           child: SizedBox(
-            height: 6.5.h,
+            height: 12.5.h,
             child: stock == 0
                 ? Container(
                     decoration: BoxDecoration(
@@ -1806,79 +1806,89 @@ class _ProductDetailsState extends State<ProductDetails> {
                           fontWeight: FontWeight.w700),
                     ),
                   )
-                : Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () =>
-                              onPressAddToCart(context, _addedToCartSnackbar),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: MyTheme.accent_color,
-                            elevation: 1,
-                            padding: EdgeInsets.symmetric(horizontal: 2.w),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(
-                                color: MyTheme.accent_color.withOpacity(.22),
-                              ),
-                            ),
-                            textStyle: TextStyle(
-                              fontSize: 13.5.sp,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.add_shopping_cart_rounded, size: 18),
-                              SizedBox(width: 1.5.w),
-                              Flexible(
-                                child: Text(
-                                  AppLocalizations.of(context)!
-                                      .product_details_screen_button_add_to_cart,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final buttonWidth = (constraints.maxWidth - 3.w) / 2;
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: buttonWidth,
+                            height: 12.h,
+                            child: ElevatedButton(
+                              onPressed: () => onPressAddToCart(
+                                  context, _addedToCartSnackbar),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: MyTheme.accent_color,
+                                elevation: 1,
+                                padding: EdgeInsets.symmetric(horizontal: 2.w),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: BorderSide(
+                                    color: MyTheme.accent_color.withOpacity(.22),
+                                  ),
+                                ),
+                                textStyle: TextStyle(
+                                fontSize: 16.sp,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 3.w),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () => onPressBuyNow(context),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: MyTheme.accent_color,
-                            foregroundColor: Colors.white,
-                            elevation: 3,
-                            padding: EdgeInsets.symmetric(horizontal: 2.w),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16)),
-                            textStyle: TextStyle(
-                              fontSize: 13.5.sp,
-                              fontWeight: FontWeight.w700,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_shopping_cart_rounded, size: 18),
+                                  SizedBox(width: 1.5.w),
+                                  Flexible(
+                                    child: Text(
+                                      AppLocalizations.of(context)!
+                                          .product_details_screen_button_add_to_cart,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.bolt_rounded, size: 19),
-                              SizedBox(width: 1.5.w),
-                              Flexible(
-                                child: Text(
-                                  AppLocalizations.of(context)!
-                                      .product_details_screen_button_buy_now,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                          SizedBox(width: 3.w),
+                          SizedBox(
+                            width: buttonWidth,
+                            height: 12.h,
+                            child: ElevatedButton(
+                              onPressed: () => onPressBuyNow(context),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: MyTheme.accent_color,
+                                foregroundColor: Colors.white,
+                                elevation: 3,
+                                padding: EdgeInsets.symmetric(horizontal: 2.w),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16)),
+                                textStyle: TextStyle(
+                                fontSize: 16.sp,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ],
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.bolt_rounded, size: 19),
+                                  SizedBox(width: 1.5.w),
+                                  Flexible(
+                                    child: Text(
+                                      AppLocalizations.of(context)!
+                                          .product_details_screen_button_buy_now,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
           ),
         ),

@@ -55,7 +55,7 @@ class _PaytmScreenState extends State<PaytmScreen> {
 
     if (orderCreateResponse.result == false) {
       ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -72,7 +72,7 @@ class _PaytmScreenState extends State<PaytmScreen> {
     if (phoneEmailAvailabilityResponse.phone_available == false) {
       ToastComponent.showDialog(
           phoneEmailAvailabilityResponse.phone_available_message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -100,11 +100,11 @@ class _PaytmScreenState extends State<PaytmScreen> {
       //print(data.toString());
       if (responseJSON["result"] == false) {
         Fluttertoast.showToast(msg:responseJSON["message"],
-            toastLength: Toast.LENGTH_LONG, gravity: ToastGravity.CENTER);
+            toastLength: Toast.LENGTH_LONG, gravity: ToastGravity.BOTTOM);
         Navigator.pop(context);
       } else if (responseJSON["result"] == true) {
         Fluttertoast.showToast(msg:responseJSON["message"],
-            toastLength: Toast.LENGTH_LONG, gravity: ToastGravity.CENTER);
+            toastLength: Toast.LENGTH_LONG, gravity: ToastGravity.BOTTOM);
 
         if (widget.payment_type == "cart_payment") {
           Navigator.push(context, MaterialPageRoute(builder: (context) {

@@ -404,18 +404,13 @@ class _FilterState extends State<Filter> {
         endDrawer: buildFilterDrawer(),
         key: _scaffoldKey,
         backgroundColor: const Color(0xfff7f8fc),
+        appBar: buildAppBar(context),
         body: Stack(clipBehavior: Clip.none, children: [
           _selectedFilter!.option_key == 'product'
               ? buildProductList()
               : (_selectedFilter!.option_key == 'brands'
                   ? buildBrandList()
                   : buildShopList()),
-          Positioned(
-            top: 0.0,
-            left: 0.0,
-            right: 0.0,
-            child: buildAppBar(context),
-          ),
           Align(
               alignment: Alignment.bottomCenter,
               child: _selectedFilter!.option_key == 'product'
@@ -430,20 +425,22 @@ class _FilterState extends State<Filter> {
 
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        actions: [
-          new Container(),
-        ],
-        centerTitle: false,
-        flexibleSpace: Padding(
-          padding: EdgeInsets.fromLTRB(0, 1.h, 0, .5.h),
-          child: Column(
-            children: [buildTopAppbar(context), buildBottomAppBar(context)],
-          ),
-        ));
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      elevation: 0,
+      toolbarHeight: kToolbarHeight,
+      automaticallyImplyLeading: false,
+      leadingWidth: 0,
+      titleSpacing: 0,
+      title: buildTopAppbar(context),
+      bottom: PreferredSize(
+        preferredSize: Size.fromHeight(7.1.h),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 1.w, vertical: .3.h),
+          child: buildBottomAppBar(context),
+        ),
+      ),
+    );
   }
 
   Row buildBottomAppBar(BuildContext context) {
@@ -1076,26 +1073,30 @@ class _FilterState extends State<Filter> {
                   icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
-          Container(
+          SizedBox(
             width: MediaQuery.of(context).size.width * .6,
             child: Container(
               child: Padding(
-                  padding: MediaQuery.of(context).viewPadding.top >
-                          30 //MediaQuery.of(context).viewPadding.top is the statusbar height, with a notch phone it results almost 50, without a notch it shows 24.0.For safety we have checked if its greater than thirty
-                      ? const EdgeInsets.symmetric(
-                          vertical: 36.0, horizontal: 0.0)
-                      : const EdgeInsets.symmetric(
-                          vertical: 14.0, horizontal: 0.0),
+                  padding: EdgeInsets.symmetric(vertical: .4.h),
                   child: AsyncAutocomplete(
                     asyncSuggestions: (pattern) async {
-                      //return await BackendService.getSuggestions(pattern);
-                      var suggestions = await SearchRepository()
-                          .getSearchSuggestionListResponse(
-                              query_key: pattern,
-                              type: _selectedFilter!.option_key);
-                      //print(suggestions.toString());
-                      return suggestions;
+                      final query = pattern.trim();
+                      if (query.isEmpty) return <SearchSuggestionResponse>[];
+
+                      return SearchRepository().getSearchSuggestionListResponse(
+                        query_key: query,
+                        type: _selectedFilter?.option_key ?? 'product',
+                      );
                     },
+                    progressIndicatorBuilder: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: MyTheme.accent_color,
+                      ),
+                    ),
+                    suggestionBackgroundColor: Colors.white,
                     /*loadingBuilder: (context) {
                       return Container(
                         height: 50,
@@ -1523,14 +1524,7 @@ class _FilterState extends State<Filter> {
           controller: _productScrollController,
           physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics()),
-          child: Column(
-            children: [
-              SizedBox(
-                  height:
-                      MediaQuery.of(context).viewPadding.top > 40 ? 180 : 135
-                  //MediaQuery.of(context).viewPadding.top is the statusbar height, with a notch phone it results almost 50, without a notch it shows 24.0.For safety we have checked if its greater than thirty
-                  ),
-              GridView.builder(
+          child: GridView.builder(
                 // 2
                 //addAutomaticKeepAlives: true,
                 itemCount: _productList.length,
@@ -1549,8 +1543,6 @@ class _FilterState extends State<Filter> {
                       stroked_price: _productList[index].stroked_price,
                       has_discount: _productList[index].has_discount);
                 },
-              )
-            ],
           ),
         ),
       );
@@ -1592,14 +1584,7 @@ class _FilterState extends State<Filter> {
           controller: _brandScrollController,
           physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics()),
-          child: Column(
-            children: [
-              SizedBox(
-                  height:
-                      MediaQuery.of(context).viewPadding.top > 40 ? 180 : 135
-                  //MediaQuery.of(context).viewPadding.top is the statusbar height, with a notch phone it results almost 50, without a notch it shows 24.0.For safety we have checked if its greater than thirty
-                  ),
-              GridView.builder(
+          child: GridView.builder(
                 // 2
                 //addAutomaticKeepAlives: true,
                 itemCount: _brandList.length,
@@ -1621,8 +1606,6 @@ class _FilterState extends State<Filter> {
                     name: _brandList[index].name,
                   );
                 },
-              )
-            ],
           ),
         ),
       );
@@ -1664,14 +1647,7 @@ class _FilterState extends State<Filter> {
           controller: _shopScrollController,
           physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics()),
-          child: Column(
-            children: [
-              SizedBox(
-                  height:
-                      MediaQuery.of(context).viewPadding.top > 40 ? 180 : 135
-                  //MediaQuery.of(context).viewPadding.top is the statusbar height, with a notch phone it results almost 50, without a notch it shows 24.0.For safety we have checked if its greater than thirty
-                  ),
-              GridView.builder(
+          child: GridView.builder(
                 // 2
                 //addAutomaticKeepAlives: true,
                 itemCount: _shopList.length,
@@ -1700,8 +1676,6 @@ class _FilterState extends State<Filter> {
                     ),
                   );
                 },
-              )
-            ],
           ),
         ),
       );

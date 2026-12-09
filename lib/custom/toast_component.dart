@@ -7,9 +7,9 @@ class ToastComponent {
   static void showDialog(String msg, BuildContext context,
       {duration = 0, gravity = 0}) {
     final toast = FToast()..init(context);
-    final toastGravity = gravity is ToastGravity
-        ? gravity
-        : ToastGravity.BOTTOM;
+    // Keep every app toast in a consistent bottom position, even when older
+    // call sites still pass CENTER or TOP.
+    const toastGravity = ToastGravity.BOTTOM;
     final toastDuration = duration == Toast.LENGTH_LONG
         ? const Duration(seconds: 4)
         : const Duration(seconds: 2);

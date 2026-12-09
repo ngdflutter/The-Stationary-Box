@@ -24,39 +24,52 @@ class NewOtpScreen extends StatefulWidget {
 class _NewOtpScreenState extends State<NewOtpScreen> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController otpController = TextEditingController();
+  bool _isLoading = false;
 
   onPressOtp(String otp) async {
-    final loginResponse = await SignupOtpRepository()
-        .getverifyotpResponse(widget.userid!, otp);
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      final loginResponse = await SignupOtpRepository()
+          .getverifyotpResponse(widget.userid!, otp);
+      if (!mounted) return;
 
-    if (loginResponse.result == false) {
-      ToastComponent.showDialog(loginResponse.message!, context);
-      return;
-    }
-
-    ToastComponent.showDialog(loginResponse.message!, context);
-    AuthHelper().setUserData(loginResponse);
-
-    if (OtherConfig.USE_PUSH_NOTIFICATION) {
-      final fcm = FirebaseMessaging.instance;
-      await fcm.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
-      );
-      final fcmToken = await fcm.getToken();
-      if (fcmToken != null && is_logged_in.$ == true) {
-        await ProfileRepository().getDeviceTokenUpdateResponse(fcmToken);
+      if (loginResponse.result == false) {
+        ToastComponent.showDialog(loginResponse.message!, context);
+        return;
       }
-    }
 
-    if (!mounted) return;
-    Navigator.pushReplacement(
-        context, MaterialPageRoute(builder: (_) => Main()));
+      ToastComponent.showDialog(loginResponse.message!, context);
+      AuthHelper().setUserData(loginResponse);
+
+      if (OtherConfig.USE_PUSH_NOTIFICATION) {
+        final fcm = FirebaseMessaging.instance;
+        await fcm.requestPermission(
+          alert: true,
+          announcement: false,
+          badge: true,
+          carPlay: false,
+          criticalAlert: false,
+          provisional: false,
+          sound: true,
+        );
+        final fcmToken = await fcm.getToken();
+        if (fcmToken != null && is_logged_in.$ == true) {
+          await ProfileRepository().getDeviceTokenUpdateResponse(fcmToken);
+        }
+      }
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => Main()));
+    } catch (_) {
+      if (mounted) {
+        ToastComponent.showDialog(
+            'Could not verify the code. Please try again.', context);
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -104,6 +117,7 @@ class _NewOtpScreenState extends State<NewOtpScreen> {
                       SizedBox(height: 2.5.h),
                       AuthPrimaryButton(
                         label: 'Verify and continue',
+                        isLoading: _isLoading,
                         onTap: () {
                           if (_formKey.currentState!.validate()) {
                             onPressOtp(otpController.text);

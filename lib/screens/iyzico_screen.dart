@@ -50,7 +50,7 @@ class _IyzicoScreenState extends State<IyzicoScreen> {
 
     if (orderCreateResponse.result == false) {
       ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -83,7 +83,7 @@ class _IyzicoScreenState extends State<IyzicoScreen> {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
 
         Navigator.pop(context);
       } else if (responseJSON["result"] == true) {
@@ -106,7 +106,7 @@ class _IyzicoScreenState extends State<IyzicoScreen> {
       Fluttertoast.showToast(
           msg: iyzicoPaymentSuccessResponse.message!,
           toastLength: Toast.LENGTH_LONG,
-          gravity: ToastGravity.CENTER);
+          gravity: ToastGravity.BOTTOM);
       Navigator.pop(context);
       return;
     }
@@ -114,7 +114,7 @@ class _IyzicoScreenState extends State<IyzicoScreen> {
     Fluttertoast.showToast(
         msg: iyzicoPaymentSuccessResponse.message!,
         toastLength: Toast.LENGTH_LONG,
-        gravity: ToastGravity.CENTER);
+        gravity: ToastGravity.BOTTOM);
     if (widget.payment_type == "cart_payment") {
       Navigator.push(context, MaterialPageRoute(builder: (context) {
         return OrderList(from_checkout: true);

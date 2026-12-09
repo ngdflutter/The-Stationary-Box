@@ -57,7 +57,7 @@ class _SslCommerzScreenState extends State<SslCommerzScreen> {
 
     if (orderCreateResponse.result == false) {
       ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -76,7 +76,7 @@ class _SslCommerzScreenState extends State<SslCommerzScreen> {
 
     if (sslcommerzUrlResponse.result == false) {
       ToastComponent.showDialog(sslcommerzUrlResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -113,13 +113,13 @@ class _SslCommerzScreenState extends State<SslCommerzScreen> {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
         Navigator.pop(context);
       } else if (responseJSON["result"] == true) {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
         if (widget.payment_type == "cart_payment") {
           Navigator.push(context, MaterialPageRoute(builder: (context) {
             return OrderList(from_checkout: true);
@@ -177,7 +177,7 @@ class _SslCommerzScreenState extends State<SslCommerzScreen> {
                   page.contains("/sslcommerz/fail")) {
                 ToastComponent.showDialog(
                     "Payment cancelled or failed", context,
-                    gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+                    gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
                 Navigator.of(context).pop();
                 return;
               }

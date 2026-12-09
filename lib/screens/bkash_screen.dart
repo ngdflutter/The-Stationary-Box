@@ -55,7 +55,7 @@ class _BkashScreenState extends State<BkashScreen> {
 
     if (orderCreateResponse.result == false) {
       ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -73,7 +73,7 @@ class _BkashScreenState extends State<BkashScreen> {
 
     if (bkashUrlResponse.result == false) {
       ToastComponent.showDialog(bkashUrlResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -106,7 +106,7 @@ class _BkashScreenState extends State<BkashScreen> {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
         Navigator.pop(context);
       } else if (responseJSON["result"] == true) {
         payment_details = responseJSON['payment_details'];
@@ -124,7 +124,7 @@ class _BkashScreenState extends State<BkashScreen> {
       Fluttertoast.showToast(
           msg: bkashPaymentProcessResponse.message!,
           toastLength: Toast.LENGTH_LONG,
-          gravity: ToastGravity.CENTER);
+          gravity: ToastGravity.BOTTOM);
       Navigator.pop(context);
       return;
     }
@@ -132,7 +132,7 @@ class _BkashScreenState extends State<BkashScreen> {
     Fluttertoast.showToast(
         msg: bkashPaymentProcessResponse.message!,
         toastLength: Toast.LENGTH_LONG,
-        gravity: ToastGravity.CENTER);
+        gravity: ToastGravity.BOTTOM);
     if (widget.payment_type == "cart_payment") {
       Navigator.push(context, MaterialPageRoute(builder: (context) {
         return OrderList(from_checkout: true);
@@ -179,7 +179,7 @@ class _BkashScreenState extends State<BkashScreen> {
                 getData();
               } else if (page.contains("/bkash/api/fail")) {
                 ToastComponent.showDialog("Payment cancelled", context,
-                    gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+                    gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
                 Navigator.of(context).pop();
                 return;
               }

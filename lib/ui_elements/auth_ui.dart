@@ -117,11 +117,17 @@ class AuthField extends StatelessWidget {
 }
 
 class AuthPrimaryButton extends StatelessWidget {
-  const AuthPrimaryButton({Key? key, required this.label, required this.onTap})
+  const AuthPrimaryButton({
+    Key? key,
+    required this.label,
+    required this.onTap,
+    this.isLoading = false,
+  })
       : super(key: key);
 
   final String label;
   final VoidCallback onTap;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +135,7 @@ class AuthPrimaryButton extends StatelessWidget {
       width: double.infinity,
       height: 6.5.h,
       child: ElevatedButton(
-        onPressed: onTap,
+        onPressed: isLoading ? null : onTap,
         style: ElevatedButton.styleFrom(
           backgroundColor: MyTheme.accent_color,
           foregroundColor: Colors.white,
@@ -138,8 +144,18 @@ class AuthPrimaryButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
           ),
         ),
-        child: Text(label,
-            style: TextStyle(fontSize: 15.5.sp, fontWeight: FontWeight.w700)),
+        child: isLoading
+            ? SizedBox(
+                width: 5.w,
+                height: 5.w,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            : Text(label,
+                style: TextStyle(
+                    fontSize: 15.5.sp, fontWeight: FontWeight.w700)),
       ),
     );
   }

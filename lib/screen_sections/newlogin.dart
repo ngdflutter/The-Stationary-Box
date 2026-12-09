@@ -17,27 +17,34 @@ class _NewLoginState extends State<NewLogin> {
   final _formKey = GlobalKey<FormState>();
   TextEditingController mobileController = TextEditingController();
   String? mobile;
+  bool _isLoading = false;
 
   onPresslogin(String mobile) async {
-    var loginotpResponse =
-        await SignupOtpRepository().getverifyloginotpResponse(mobile);
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      var loginotpResponse =
+          await SignupOtpRepository().getverifyloginotpResponse(mobile);
+      if (!mounted) return;
 
-    if (loginotpResponse.success == false) {
-      ToastComponent.showDialog(
-        loginotpResponse.message!, context,
-        //gravity: Toast.CENTER, duration: Toast.LENGTH_LONG
-      );
-    } else {
-      ToastComponent.showDialog(
-        loginotpResponse.message!, context,
-        //gravity: Toast.CENTER, duration: Toast.LENGTH_LONG
-      );
-      int intValue = loginotpResponse.userId!;
-      String stringValue = intValue.toString();
+      if (loginotpResponse.success == false) {
+        ToastComponent.showDialog(loginotpResponse.message!, context);
+      } else {
+        ToastComponent.showDialog(loginotpResponse.message!, context);
+        int intValue = loginotpResponse.userId!;
+        String stringValue = intValue.toString();
 
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return NewOtpScreen(userid: stringValue);
-      }));
+        Navigator.push(context, MaterialPageRoute(builder: (context) {
+          return NewOtpScreen(userid: stringValue);
+        }));
+      }
+    } catch (_) {
+      if (mounted) {
+        ToastComponent.showDialog(
+            'Could not send the verification code. Please try again.', context);
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -81,6 +88,7 @@ class _NewLoginState extends State<NewLogin> {
                       SizedBox(height: 2.5.h),
                       AuthPrimaryButton(
                         label: 'Continue',
+                        isLoading: _isLoading,
                         onTap: () {
                           final form = _formKey.currentState;
                           if (form != null && form.validate()) {

@@ -55,7 +55,7 @@ class _NagadScreenState extends State<NagadScreen> {
 
     if (orderCreateResponse.result == false) {
       ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -73,7 +73,7 @@ class _NagadScreenState extends State<NagadScreen> {
 
     if (nagadUrlResponse.result == false) {
       ToastComponent.showDialog(nagadUrlResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          gravity: ToastGravity.BOTTOM, duration: Toast.LENGTH_LONG);
       Navigator.of(context).pop();
       return;
     }
@@ -108,7 +108,7 @@ class _NagadScreenState extends State<NagadScreen> {
         Fluttertoast.showToast(
             msg: responseJSON["message"],
             toastLength: Toast.LENGTH_LONG,
-            gravity: ToastGravity.CENTER);
+            gravity: ToastGravity.BOTTOM);
         Navigator.pop(context);
       } else if (responseJSON["result"] == true) {
         payment_details = responseJSON['payment_details'];
@@ -126,7 +126,7 @@ class _NagadScreenState extends State<NagadScreen> {
       Fluttertoast.showToast(
           msg: nagadPaymentProcessResponse.message!,
           toastLength: Toast.LENGTH_LONG,
-          gravity: ToastGravity.CENTER);
+          gravity: ToastGravity.BOTTOM);
       Navigator.pop(context);
       return;
     }
@@ -134,7 +134,7 @@ class _NagadScreenState extends State<NagadScreen> {
     Fluttertoast.showToast(
         msg: nagadPaymentProcessResponse.message!,
         toastLength: Toast.LENGTH_LONG,
-        gravity: ToastGravity.CENTER);
+        gravity: ToastGravity.BOTTOM);
     if (widget.payment_type == "cart_payment") {
       Navigator.push(context, MaterialPageRoute(builder: (context) {
         return OrderList(from_checkout: true);
