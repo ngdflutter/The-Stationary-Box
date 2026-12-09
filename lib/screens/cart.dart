@@ -12,6 +12,7 @@ import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import '../l10n/app_localizations.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Cart extends StatefulWidget {
   Cart({Key? key, this.has_bottomnav = false}) : super(key: key);
@@ -153,42 +154,79 @@ class _CartState extends State<Cart> {
 
   onPressDelete(cart_id) {
     showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-              contentPadding: EdgeInsets.only(
-                  top: 16.0, left: 2.0, right: 2.0, bottom: 2.0),
-              content: Padding(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
-                child: Text(
-                  AppLocalizations.of(context)!.cart_screen_sure_remove_item,
-                  maxLines: 3,
-                  style: TextStyle(color: MyTheme.font_grey, fontSize: 14),
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        contentPadding: EdgeInsets.fromLTRB(6.w, 3.h, 6.w, 1.h),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 15.w,
+              height: 15.w,
+              decoration: BoxDecoration(
+                color: MyTheme.soft_accent_color,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(Icons.delete_outline_rounded,
+                  color: MyTheme.accent_color, size: 25.sp),
+            ),
+            SizedBox(height: 2.h),
+            Text('Remove this item?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: MyTheme.font_grey,
+                    fontSize: 17.sp,
+                    fontWeight: FontWeight.w700)),
+            SizedBox(height: .8.h),
+            Text(AppLocalizations.of(context)!.cart_screen_sure_remove_item,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: MyTheme.medium_grey, fontSize: 13.sp, height: 1.4)),
+          ],
+        ),
+        actionsPadding: EdgeInsets.fromLTRB(5.w, 1.h, 5.w, 2.h),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () =>
+                      Navigator.of(context, rootNavigator: true).pop(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: MyTheme.accent_color,
+                    side:
+                        BorderSide(color: MyTheme.accent_color.withOpacity(.2)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text(AppLocalizations.of(context)!.cart_screen_cancel),
                 ),
               ),
-              actions: [
-                ElevatedButton(
-                  child: Text(
-                    AppLocalizations.of(context)!.cart_screen_cancel,
-                    style: TextStyle(color: MyTheme.medium_grey),
-                  ),
-                  onPressed: () {
-                    Navigator.of(context, rootNavigator: true).pop();
-                  },
-                ),
-                MaterialButton(
-                  color: MyTheme.soft_accent_color,
-                  child: Text(
-                    AppLocalizations.of(context)!.cart_screen_confirm,
-                    style: TextStyle(color: MyTheme.dark_grey),
-                  ),
+              SizedBox(width: 3.w),
+              Expanded(
+                child: ElevatedButton(
                   onPressed: () {
                     Navigator.of(context, rootNavigator: true).pop();
                     confirmDelete(cart_id);
                   },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: MyTheme.accent_color,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child:
+                      Text(AppLocalizations.of(context)!.cart_screen_confirm),
                 ),
-              ],
-            ));
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   confirmDelete(cart_id) async {
@@ -310,7 +348,7 @@ class _CartState extends State<Cart> {
       child: Scaffold(
           key: _scaffoldKey,
           drawer: widget.has_bottomnav == true ? MainDrawer() : null,
-          backgroundColor: Colors.white,
+          backgroundColor: const Color(0xfff5f7fb),
           appBar: buildAppBar(context),
           body: Stack(
             children: [
@@ -324,17 +362,16 @@ class _CartState extends State<Cart> {
                   physics: const BouncingScrollPhysics(
                       parent: AlwaysScrollableScrollPhysics()),
                   slivers: [
-                    SliverList(
-                      delegate: SliverChildListDelegate([
-                        Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: buildCartSellerList(),
-                        ),
-                        Container(
-                          height: widget.has_bottomnav! ? 140 : 100,
-                        )
-                      ]),
-                    )
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 0),
+                        child: buildCartSellerList(),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                          height: widget.has_bottomnav == true ? 18.h : 15.h),
+                    ),
                   ],
                 ),
               ),
@@ -347,214 +384,147 @@ class _CartState extends State<Cart> {
     );
   }
 
-  Container buildBottomContainer() {
+  Widget buildBottomContainer() {
     return Container(
+      padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 1.5.h),
       decoration: BoxDecoration(
         color: Colors.white,
-        /*border: Border(
-                  top: BorderSide(color: MyTheme.light_grey,width: 1.0),
-                )*/
+        boxShadow: [
+          BoxShadow(
+            color: MyTheme.accent_color.withOpacity(.08),
+            blurRadius: 18,
+            offset: const Offset(0, -5),
+          ),
+        ],
       ),
-
-      height: widget.has_bottomnav! ? 200 : 120,
-      //color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Container(
-              height: 40,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8.0),
-                  color: MyTheme.soft_accent_color),
-              child: Padding(
-                padding: const EdgeInsets.all(4.0),
-                child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 11.w,
+                height: 11.w,
+                decoration: BoxDecoration(
+                  color: MyTheme.soft_accent_color,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Icons.receipt_long_outlined,
+                    color: MyTheme.accent_color, size: 20.sp),
+              ),
+              SizedBox(width: 3.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Text(
-                        AppLocalizations.of(context)!.cart_screen_total_amount,
-                        style:
-                            TextStyle(color: MyTheme.font_grey, fontSize: 14),
-                      ),
-                    ),
-                    Spacer(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Text("$_cartTotalString",
-                          style: TextStyle(
-                              color: MyTheme.accent_color,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
-                    ),
+                    Text(AppLocalizations.of(context)!.cart_screen_total_amount,
+                        style: TextStyle(
+                            color: MyTheme.font_grey, fontSize: 13.sp)),
+                    SizedBox(height: .3.h),
+                    Text(_cartTotalString,
+                        style: TextStyle(
+                            color: MyTheme.accent_color,
+                            fontSize: 17.sp,
+                            fontWeight: FontWeight.w700)),
                   ],
                 ),
               ),
-            ),
-            Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
-                  child: Container(
-                    width: (MediaQuery.of(context).size.width - 32) * (1 / 3),
-                    height: 38,
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        border:
-                            Border.all(color: MyTheme.textfield_grey, width: 1),
-                        borderRadius: app_language_rtl.$
-                            ? const BorderRadius.only(
-                                topLeft: const Radius.circular(0.0),
-                                bottomLeft: const Radius.circular(0.0),
-                                topRight: const Radius.circular(8.0),
-                                bottomRight: const Radius.circular(8.0),
-                              )
-                            : const BorderRadius.only(
-                                topLeft: const Radius.circular(8.0),
-                                bottomLeft: const Radius.circular(8.0),
-                                topRight: const Radius.circular(0.0),
-                                bottomRight: const Radius.circular(0.0),
-                              )),
-                    child: MaterialButton(
-                      minWidth: MediaQuery.of(context).size.width,
-                      //height: 50,
-                      color: MyTheme.light_grey,
-                      shape: app_language_rtl.$
-                          ? RoundedRectangleBorder(
-                              borderRadius: const BorderRadius.only(
-                              topLeft: const Radius.circular(0.0),
-                              bottomLeft: const Radius.circular(0.0),
-                              topRight: const Radius.circular(8.0),
-                              bottomRight: const Radius.circular(8.0),
-                            ))
-                          : RoundedRectangleBorder(
-                              borderRadius: const BorderRadius.only(
-                              topLeft: const Radius.circular(8.0),
-                              bottomLeft: const Radius.circular(8.0),
-                              topRight: const Radius.circular(0.0),
-                              bottomRight: const Radius.circular(0.0),
-                            )),
-                      child: Text(
-                        AppLocalizations.of(context)!.cart_screen_update_cart,
-                        style: TextStyle(
-                            color: MyTheme.medium_grey,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () {
-                        onPressUpdate();
-                      },
-                    ),
+              Text('${_cartItemCount()} items',
+                  style:
+                      TextStyle(color: MyTheme.medium_grey, fontSize: 12.sp)),
+            ],
+          ),
+          SizedBox(height: 1.5.h),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: OutlinedButton(
+                  onPressed: _shopList.isEmpty ? null : onPressUpdate,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size(0, 6.5.h),
+                    foregroundColor: MyTheme.accent_color,
+                    side: BorderSide(
+                        color: MyTheme.accent_color.withOpacity(.25)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: Text(
+                    AppLocalizations.of(context)!.cart_screen_update_cart,
+                    textAlign: TextAlign.center,
+                    style:
+                        TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w600),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
-                  child: Container(
-                    width: (MediaQuery.of(context).size.width - 32) * (2 / 3),
-                    height: 40,
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        border:
-                            Border.all(color: MyTheme.textfield_grey, width: 1),
-                        borderRadius: app_language_rtl.$
-                            ? const BorderRadius.only(
-                                topLeft: const Radius.circular(8.0),
-                                bottomLeft: const Radius.circular(8.0),
-                                topRight: const Radius.circular(0.0),
-                                bottomRight: const Radius.circular(0.0),
-                              )
-                            : const BorderRadius.only(
-                                topLeft: const Radius.circular(0.0),
-                                bottomLeft: const Radius.circular(0.0),
-                                topRight: const Radius.circular(8.0),
-                                bottomRight: const Radius.circular(8.0),
-                              )),
-                    child: MaterialButton(
-                      minWidth: MediaQuery.of(context).size.width,
-                      //height: 50,
-                      color: MyTheme.accent_color,
-                      shape: app_language_rtl.$
-                          ? RoundedRectangleBorder(
-                              borderRadius: const BorderRadius.only(
-                              topLeft: const Radius.circular(8.0),
-                              bottomLeft: const Radius.circular(8.0),
-                              topRight: const Radius.circular(0.0),
-                              bottomRight: const Radius.circular(0.0),
-                            ))
-                          : RoundedRectangleBorder(
-                              borderRadius: const BorderRadius.only(
-                              topLeft: const Radius.circular(0.0),
-                              bottomLeft: const Radius.circular(0.0),
-                              topRight: const Radius.circular(8.0),
-                              bottomRight: const Radius.circular(8.0),
-                            )),
-                      child: Text(
-                        "Checkout",
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () async {
-                        int flag = 0;
-                        for (int i = 0; i < _shopList.length; i++) {
-                          print(partialTotal(i));
-
-                          if (partialTotal(i) >= 2000) {
-                            flag = 1;
-                          } else {
-                            flag = 0;
-                            break;
-                          }
-                        }
-
-                        if (flag == 1) {
-                          onPressProceedToShipping();
-                        } else {
-                          var businesssiteResponse =
-                              await BusinessSeting().getbusinessseting();
-                          print(businesssiteResponse.data!.length);
-                          if (businesssiteResponse.success == false) {
-                            ToastComponent.showDialog(
-                                "something went wrong", context,
-                                gravity: ToastGravity.CENTER,
-                                duration: Toast.LENGTH_LONG);
-                          } else {
-                            print(businesssiteResponse.data![121].value);
-                            print(_cartTotal);
-                            var one = int.parse(
-                                businesssiteResponse.data![121].value);
-                            if (one > _cartTotal) {
-                              ToastComponent.showDialog(
-                                  "Minimum order value ${businesssiteResponse.data![121].value}",
-                                  context,
-                                  gravity: ToastGravity.CENTER,
-                                  duration: Toast.LENGTH_LONG);
-                            } else {
-                              process(mode: "proceed_to_shipping");
-                            }
-                          }
-                          // showDialog(
-                          //     context: context,
-                          //     builder: (BuildContext context) =>_showDialogIMPS(context));
-                        }
-                      },
-                    ),
+              ),
+              SizedBox(width: 3.w),
+              Expanded(
+                flex: 3,
+                child: ElevatedButton.icon(
+                  onPressed: _shopList.isEmpty ? null : _handleCheckout,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: Size(0, 6.5.h),
+                    backgroundColor: MyTheme.accent_color,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                    elevation: 2,
                   ),
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: Text('Checkout',
+                      style: TextStyle(
+                          fontSize: 15.sp, fontWeight: FontWeight.w700)),
                 ),
-              ],
-            )
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
+  }
+
+  int _cartItemCount() {
+    var count = 0;
+    for (final shop in _shopList) {
+      for (final item in shop.cart_items) {
+        count += (item.quantity as num).toInt();
+      }
+    }
+    return count;
+  }
+
+  Future<void> _handleCheckout() async {
+    final everySellerMeetsMinimum = List.generate(
+      _shopList.length,
+      (index) => partialTotal(index) >= minmumcartvalue,
+    ).every((meetsMinimum) => meetsMinimum);
+    if (everySellerMeetsMinimum) {
+      await onPressProceedToShipping();
+      return;
+    }
+
+    final response = await BusinessSeting().getbusinessseting();
+    if (response.success == false ||
+        response.data == null ||
+        response.data!.length <= 121) {
+      ToastComponent.showDialog('Something went wrong', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
+
+    final minimum = int.tryParse(response.data![121].value) ?? minmumcartvalue;
+    if (_cartTotal < minimum) {
+      ToastComponent.showDialog('Minimum order value $minimum', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
+    await process(mode: 'proceed_to_shipping');
   }
 
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       centerTitle: true,
       leading: widget.has_bottomnav == true
           ? IconButton(
@@ -576,74 +546,20 @@ class _CartState extends State<Cart> {
     );
   }
 
-  buildCartSellerList() {
+  Widget buildCartSellerList() {
     if (is_logged_in.$ == false) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.cart_screen_please_log_in,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
-    } else if (_isInitial && _shopList.length == 0) {
-      return SingleChildScrollView(
-          child: ShimmerHelper()
-              .buildListShimmer(item_count: 5, item_height: 100.0));
-    } else if (_shopList.length > 0) {
-      return SingleChildScrollView(
-        child: ListView.builder(
-          itemCount: _shopList.length,
-          scrollDirection: Axis.vertical,
-          physics: NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
-          itemBuilder: (context, index) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 0.0, top: 16.0),
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                          child: Text(
-                            _shopList[index].name,
-                            style: TextStyle(color: MyTheme.font_grey),
-                          ),
-                        ),
-                        Spacer(),
-                        // Padding(
-                        //   padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                        //   child: Text(
-                        //     partialTotal(index) >= 2000?"":"Minimum value 2000",
-                        //     style: TextStyle(
-                        //         color: MyTheme.accent_color,
-                        //         fontSize: 16,
-                        //       fontWeight: FontWeight.bold
-                        //     ),
-                        //   ),
-                        // ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                          child: Text(
-                            partialTotalString(index),
-                            style: TextStyle(
-                                color: MyTheme.accent_color, fontSize: 14),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  buildCartSellerItemList(index),
-                ],
-              ),
-            );
-          },
-        ),
+      return EmptyState(
+        icon: Icons.lock_outline_rounded,
+        title: AppLocalizations.of(context)!.cart_screen_please_log_in,
+        subtitle: 'Sign in to view and manage your cart.',
+        compact: true,
       );
-    } else if (!_isInitial && _shopList.length == 0) {
+    }
+    if (_isInitial && _shopList.isEmpty) {
+      return ShimmerHelper()
+          .buildListShimmer(item_count: 4, item_height: 110.0);
+    }
+    if (_shopList.isEmpty) {
       return EmptyState(
         compact: true,
         icon: Icons.shopping_cart_outlined,
@@ -651,184 +567,195 @@ class _CartState extends State<Cart> {
         subtitle: 'Your selected stationery will appear here.',
       );
     }
+    return Column(
+      children: List.generate(_shopList.length, (index) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: 2.4.h),
+          child: Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(1.w, .5.h, 1.w, 1.2.h),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10.w,
+                      height: 10.w,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.storefront_outlined,
+                          color: MyTheme.accent_color, size: 19.sp),
+                    ),
+                    SizedBox(width: 3.w),
+                    Expanded(
+                      child: Text(_shopList[index].name ?? 'Seller',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: MyTheme.font_grey,
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                    Text(partialTotalString(index),
+                        style: TextStyle(
+                            color: MyTheme.accent_color,
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+              buildCartSellerItemList(index),
+            ],
+          ),
+        );
+      }),
+    );
   }
 
-  SingleChildScrollView buildCartSellerItemList(seller_index) {
-    return SingleChildScrollView(
-      child: ListView.builder(
-        itemCount: _shopList[seller_index].cart_items.length,
-        scrollDirection: Axis.vertical,
-        physics: NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        itemBuilder: (context, index) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
-            child: buildCartSellerItemCard(seller_index, index),
-          );
-        },
+  Widget buildCartSellerItemList(int sellerIndex) {
+    return Column(
+      children:
+          List.generate(_shopList[sellerIndex].cart_items.length, (index) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: 1.2.h),
+          child: buildCartSellerItemCard(sellerIndex, index),
+        );
+      }),
+    );
+  }
+
+  Widget buildCartSellerItemCard(int sellerIndex, int itemIndex) {
+    final item = _shopList[sellerIndex].cart_items[itemIndex];
+    final itemTotal = (item.price + item.tax) * item.quantity;
+
+    return Container(
+      padding: EdgeInsets.all(3.2.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.10)),
+        boxShadow: [
+          BoxShadow(
+            color: MyTheme.accent_color.withOpacity(.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 22.w,
+                  height: 22.w,
+                  color: const Color(0xfff7f8fb),
+                  padding: EdgeInsets.all(1.5.w),
+                  child: FadeInImage.assetNetwork(
+                    placeholder: 'assets/placeholder.png',
+                    image: AppConfig.BASE_PATH + item.product_thumbnail_image,
+                    fit: BoxFit.contain,
+                    imageErrorBuilder: (_, __, ___) => Icon(
+                      Icons.inventory_2_outlined,
+                      color: MyTheme.medium_grey,
+                      size: 25.sp,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: 3.5.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.product_name ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: MyTheme.font_grey,
+                            fontSize: 14.sp,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600)),
+                    SizedBox(height: .8.h),
+                    Text('${item.currency_symbol}${item.price} / unit',
+                        style: TextStyle(
+                            color: MyTheme.accent_color,
+                            fontSize: 12.sp,
+                            fontWeight: FontWeight.w500)),
+                  ],
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip:
+                    AppLocalizations.of(context)!.cart_screen_sure_remove_item,
+                onPressed: () => onPressDelete(item.id),
+                icon: Icon(Icons.delete_outline_rounded,
+                    color: const Color(0xffd64545), size: 21.sp),
+              ),
+            ],
+          ),
+          SizedBox(height: 1.5.h),
+          Divider(height: 1, color: MyTheme.accent_color.withOpacity(.10)),
+          SizedBox(height: 1.3.h),
+          Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Item total',
+                      style: TextStyle(
+                          color: MyTheme.medium_grey, fontSize: 11.sp)),
+                  SizedBox(height: .2.h),
+                  Text('${item.currency_symbol}$itemTotal',
+                      style: TextStyle(
+                          color: MyTheme.accent_color,
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w700)),
+                ],
+              ),
+              const Spacer(),
+              _quantityControl(
+                icon: Icons.remove_rounded,
+                onPressed: () => onQuantityDecrease(sellerIndex, itemIndex),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 3.w),
+                child: Text('${item.quantity}',
+                    style: TextStyle(
+                        color: MyTheme.font_grey,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w700)),
+              ),
+              _quantityControl(
+                icon: Icons.add_rounded,
+                onPressed: () => onQuantityIncrease(sellerIndex, itemIndex),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  buildCartSellerItemCard(seller_index, item_index) {
-    return Card(
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: MyTheme.light_grey, width: 1.0),
-        borderRadius: BorderRadius.circular(8.0),
-      ),
-      elevation: 0.0,
-      child: Row(mainAxisAlignment: MainAxisAlignment.start, children: <Widget>[
-        Container(
-            width: 100,
-            height: 100,
-            child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: FadeInImage.assetNetwork(
-                  placeholder: 'assets/placeholder.png',
-                  image: AppConfig.BASE_PATH +
-                      _shopList[seller_index]
-                          .cart_items[item_index]
-                          .product_thumbnail_image,
-                  fit: BoxFit.fitWidth,
-                ))),
-        Container(
-          width: 170,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: EdgeInsets.only(left: 8.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _shopList[seller_index]
-                          .cart_items[item_index]
-                          .product_name,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 2,
-                      style: TextStyle(
-                          color: MyTheme.font_grey,
-                          fontSize: 14,
-                          height: 1.6,
-                          fontWeight: FontWeight.w400),
-                    ),
-                    Text(
-                      "Per Unit Price:   ${_shopList[seller_index].cart_items[item_index].price.toString()}",
-                      style: TextStyle(
-                          color: MyTheme.accent_color,
-                          fontSize: 14,
-                          height: 1.6,
-                          fontWeight: FontWeight.w600),
-                    ),
-                    Row(
-                      children: [
-                        Text(
-                          _shopList[seller_index]
-                                  .cart_items[item_index]
-                                  .currency_symbol +
-                              (_shopList[seller_index]
-                                          .cart_items[item_index]
-                                          .price *
-                                      _shopList[seller_index]
-                                          .cart_items[item_index]
-                                          .quantity)
-                                  .toString(),
-                          textAlign: TextAlign.left,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 2,
-                          style: TextStyle(
-                              color: MyTheme.accent_color,
-                              fontSize: 14,
-                              height: 1.6,
-                              fontWeight: FontWeight.w600),
-                        ),
-                        Spacer(),
-                        Container(
-                          margin: EdgeInsets.only(left: 20),
-                          height: 28,
-                          child: InkWell(
-                            onTap: () {},
-                            child: IconButton(
-                              onPressed: () {
-                                onPressDelete(_shopList[seller_index]
-                                    .cart_items[item_index]
-                                    .id);
-                              },
-                              icon: Icon(
-                                Icons.delete_forever_outlined,
-                                color: MyTheme.medium_grey,
-                                size: 24,
-                              ),
-                            ),
-                          ),
-                        )
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+  Widget _quantityControl(
+      {required IconData icon, required VoidCallback onPressed}) {
+    return Material(
+      color: MyTheme.soft_accent_color,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: 9.w,
+          height: 9.w,
+          child: Icon(icon, color: MyTheme.accent_color, size: 17.sp),
         ),
-        Spacer(),
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              SizedBox(
-                width: 28,
-                height: 28,
-                child: MaterialButton(
-                  padding: EdgeInsets.all(0),
-                  child: Icon(
-                    Icons.add,
-                    color: MyTheme.accent_color,
-                    size: 18,
-                  ),
-                  shape: CircleBorder(
-                    side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
-                  ),
-                  color: Colors.white,
-                  onPressed: () {
-                    onQuantityIncrease(seller_index, item_index);
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
-                child: Text(
-                  _shopList[seller_index]
-                      .cart_items[item_index]
-                      .quantity
-                      .toString(),
-                  style: TextStyle(color: MyTheme.accent_color, fontSize: 16),
-                ),
-              ),
-              SizedBox(
-                width: 28,
-                height: 28,
-                child: MaterialButton(
-                  padding: EdgeInsets.all(0),
-                  child: Icon(
-                    Icons.remove,
-                    color: MyTheme.accent_color,
-                    size: 18,
-                  ),
-                  height: 30,
-                  shape: CircleBorder(
-                    side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
-                  ),
-                  color: Colors.white,
-                  onPressed: () {
-                    onQuantityDecrease(seller_index, item_index);
-                  },
-                ),
-              )
-            ],
-          ),
-        )
-      ]),
+      ),
     );
   }
 

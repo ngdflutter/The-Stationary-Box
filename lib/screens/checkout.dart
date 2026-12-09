@@ -1,26 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/screens/order_list.dart';
-import 'package:active_ecommerce_flutter/screens/stripe_screen.dart';
-import 'package:active_ecommerce_flutter/screens/paypal_screen.dart';
-import 'package:active_ecommerce_flutter/screens/razorpay_screen.dart';
-import 'package:active_ecommerce_flutter/screens/paystack_screen.dart';
-import 'package:active_ecommerce_flutter/screens/iyzico_screen.dart';
-import 'package:active_ecommerce_flutter/screens/bkash_screen.dart';
-import 'package:active_ecommerce_flutter/screens/nagad_screen.dart';
-import 'package:active_ecommerce_flutter/screens/sslcommerz_screen.dart';
-import 'package:active_ecommerce_flutter/screens/flutterwave_screen.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:active_ecommerce_flutter/repositories/payment_repository.dart';
 import 'package:active_ecommerce_flutter/repositories/cart_repository.dart';
-import 'package:active_ecommerce_flutter/repositories/coupon_repository.dart';
-import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
+import 'package:active_ecommerce_flutter/data_model/cart_response.dart';
+import 'package:active_ecommerce_flutter/data_model/order_create_response.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
-import 'package:active_ecommerce_flutter/screens/offline_screen.dart';
-import 'package:active_ecommerce_flutter/screens/paytm_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class Checkout extends StatefulWidget {
   int? order_id; // only need when making manual payment from order details
@@ -40,22 +31,18 @@ class Checkout extends StatefulWidget {
 }
 
 class _CheckoutState extends State<Checkout> {
-  var _selected_payment_method_index = 0;
-  var _selected_payment_method = "";
-  var _selected_payment_method_key = "";
-
-  ScrollController _mainScrollController = ScrollController();
-  TextEditingController _couponController = TextEditingController();
-  var _paymentTypeList = [];
-  bool _isInitial = true;
+  final ScrollController _mainScrollController = ScrollController();
+  List<CartResponse> _cartShops = [];
+  bool _isCartLoading = true;
+  bool _isSummaryLoading = true;
+  bool _isPlacingOrder = false;
+  bool _orderPlaced = false;
   var _totalString = ". . .";
   var _grandTotalValue = 0.00;
   var _subTotalString = ". . .";
   var _taxString = ". . .";
   var _shippingCostString = ". . .";
   var _discountString = ". . .";
-  var _used_coupon_code = "";
-  var _coupon_applied = false;
 
   @override
   void initState() {
@@ -77,51 +64,57 @@ class _CheckoutState extends State<Checkout> {
     _mainScrollController.dispose();
   }
 
-  fetchAll() {
-    fetchList();
-
+  void fetchAll() {
     if (is_logged_in.$ == true) {
+      fetchCartItems();
       fetchSummary();
+    } else {
+      _isCartLoading = false;
+      _isSummaryLoading = false;
     }
   }
 
-  fetchList() async {
-    var paymentTypeResponseList =
-        await PaymentRepository().getPaymentResponseList(list: widget.list);
-    _paymentTypeList.addAll(paymentTypeResponseList);
-    print(_paymentTypeList[1].payment_type);
-    if (_paymentTypeList.length > 0) {
-      _selected_payment_method = _paymentTypeList[1].payment_type;
-      _selected_payment_method_key = _paymentTypeList[1].payment_type_key;
+  Future<void> fetchCartItems() async {
+    try {
+      final cartResponseList =
+          await CartRepository().getCartResponseList(user_id.$);
+      if (!mounted) return;
+      _cartShops = cartResponseList;
+    } catch (error, stackTrace) {
+      debugPrint('Checkout cart request failed: $error\n$stackTrace');
+      if (!mounted) return;
+      _cartShops = [];
     }
-    _isInitial = false;
+    _isCartLoading = false;
     setState(() {});
   }
 
-  fetchSummary() async {
-    var cartSummaryResponse = await CartRepository().getCartSummaryResponse();
-
-    if (cartSummaryResponse != null) {
-      print("shipping_cost====${cartSummaryResponse.shipping_cost}");
-      _subTotalString = cartSummaryResponse.sub_total!;
-      _taxString = cartSummaryResponse.tax!;
-      _shippingCostString = cartSummaryResponse.shipping_cost!;
-      _discountString = cartSummaryResponse.discount!;
-      _totalString = cartSummaryResponse.grand_total!;
-      _grandTotalValue = cartSummaryResponse.grand_total_value!;
-      _used_coupon_code = cartSummaryResponse.coupon_code!;
-      _couponController.text = _used_coupon_code;
-      _coupon_applied = cartSummaryResponse.coupon_applied!;
-      setState(() {});
+  Future<void> fetchSummary() async {
+    try {
+      final cartSummaryResponse =
+          await CartRepository().getCartSummaryResponse();
+      if (!mounted) return;
+      if (cartSummaryResponse != null) {
+        _subTotalString = cartSummaryResponse.sub_total ?? '. . .';
+        _taxString = cartSummaryResponse.tax ?? '. . .';
+        _shippingCostString = cartSummaryResponse.shipping_cost ?? '. . .';
+        _discountString = cartSummaryResponse.discount ?? '. . .';
+        _totalString = cartSummaryResponse.grand_total ?? '. . .';
+        _grandTotalValue = cartSummaryResponse.grand_total_value ?? 0;
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Checkout summary request failed: $error\n$stackTrace');
     }
+    _isSummaryLoading = false;
+    if (mounted) setState(() {});
   }
 
   reset() {
-    _paymentTypeList.clear();
-    _isInitial = true;
-    _selected_payment_method_index = 0;
-    _selected_payment_method = "";
-    _selected_payment_method_key = "";
+    _orderPlaced = false;
+    _isPlacingOrder = false;
+    _cartShops = [];
+    _isCartLoading = true;
+    _isSummaryLoading = true;
     setState(() {});
 
     reset_summary();
@@ -134,10 +127,6 @@ class _CheckoutState extends State<Checkout> {
     _taxString = ". . .";
     _shippingCostString = ". . .";
     _discountString = ". . .";
-    _used_coupon_code = "";
-    _couponController.text = _used_coupon_code;
-    _coupon_applied = false;
-
     setState(() {});
   }
 
@@ -146,471 +135,111 @@ class _CheckoutState extends State<Checkout> {
     fetchAll();
   }
 
-  onPopped(value) {
-    reset();
-    fetchAll();
-  }
-
-  onCouponApply() async {
-    var coupon_code = _couponController.text.toString();
-    if (coupon_code == "") {
+  Future<void> onPressPlaceOrderOrProceed() async {
+    if (_isPlacingOrder || _orderPlaced) return;
+    final items = _cartShops
+        .expand((shop) => shop.cart_items ?? const <CartItem>[])
+        .toList();
+    if (_isCartLoading || items.isEmpty) {
       ToastComponent.showDialog(
-          AppLocalizations.of(context)!.checkout_screen_coupon_code_warning,
+          'Your cart is empty or still loading. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
+    if (widget.manual_payment_from_order_details == true) {
+      ToastComponent.showDialog(
+          'Payment for existing orders is not available in this checkout.',
           context,
           gravity: ToastGravity.CENTER,
           duration: Toast.LENGTH_LONG);
       return;
     }
 
-    var couponApplyResponse =
-        await CouponRepository().getCouponApplyResponse(coupon_code);
-    if (couponApplyResponse.result == false) {
-      ToastComponent.showDialog(couponApplyResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-      return;
-    }
-
-    reset_summary();
-    fetchSummary();
-  }
-
-  onCouponRemove() async {
-    var couponRemoveResponse =
-        await CouponRepository().getCouponRemoveResponse();
-
-    if (couponRemoveResponse.result == false) {
-      ToastComponent.showDialog(couponRemoveResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-      return;
-    }
-
-    reset_summary();
-    fetchSummary();
-  }
-
-  onPressPlaceOrderOrProceed() {
-    if (_selected_payment_method == "") {
+    setState(() => _isPlacingOrder = true);
+    late final OrderCreateResponse response;
+    try {
+      // COD creates the order on the backend without opening a payment gateway.
+      response = await PaymentRepository()
+          .getOrderCreateResponseFromCod('cash_payment');
+    } catch (error, stackTrace) {
+      debugPrint('Order placement failed: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() => _isPlacingOrder = false);
       ToastComponent.showDialog(
-          AppLocalizations.of(context)!.common_payment_choice_warning, context,
+          'Could not place your order. Please try again.', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
       return;
     }
 
-    if (_selected_payment_method == "stripe_payment") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return StripeScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "paypal_payment") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return PaypalScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-      ;
-    } else
-    //   if (_selected_payment_method == "razorpay") {
-    //   if (_grandTotalValue == 0.00) {
-    //     ToastComponent.showDialog(AppLocalizations.of(context).common_nothing_to_pay, context,
-    //         gravity: Toast.CENTER, duration: Toast.LENGTH_LONG);
-    //     return;
-    //   }
-    //
-    //   Navigator.push(context, MaterialPageRoute(builder: (context) {
-    //     return RazorpayScreen(
-    //       amount: _grandTotalValue,
-    //       payment_type: "cart_payment",
-    //       payment_method_key: _selected_payment_method_key,
-    //     );
-    //   })).then((value) {
-    //     onPopped(value);
-    //   });
-    // } else
-    if (_selected_payment_method == "paystack") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return PaystackScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "iyzico") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return IyzicoScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "bkash") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return BkashScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "nagad") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return NagadScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "sslcommerz_payment") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return SslCommerzScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "flutterwave") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return FlutterwaveScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "paytm") {
-      if (_grandTotalValue == 0.00) {
-        ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_nothing_to_pay, context,
-            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-        return;
-      }
-
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return PaytmScreen(
-          amount: _grandTotalValue,
-          payment_type: "cart_payment",
-          payment_method_key: _selected_payment_method_key,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    } else if (_selected_payment_method == "wallet_system") {
-      //  pay_by_wallet();
-    } else if (_selected_payment_method == "cash_payment") {
-      pay_by_cod();
-    } else if (_selected_payment_method == "manual_payment" &&
-        widget.manual_payment_from_order_details == false) {
-      pay_by_manual_payment();
-    } else if (_selected_payment_method == "manual_payment" &&
-        widget.manual_payment_from_order_details == true) {
-      Navigator.push(context, MaterialPageRoute(builder: (context) {
-        return OfflineScreen(
-          order_id: widget.order_id!,
-          payment_type: "manual_payment",
-          details: _paymentTypeList[_selected_payment_method_index].details,
-          offline_payment_id: _paymentTypeList[_selected_payment_method_index]
-              .offline_payment_id,
-        );
-      })).then((value) {
-        onPopped(value);
-      });
-    }
-  }
-
-  // pay_by_wallet() async {
-  //   var orderCreateResponse = await PaymentRepository()
-  //       .getOrderCreateResponseFromWallet(
-  //           _selected_payment_method_key, _grandTotalValue);
-  //
-  //   if (orderCreateResponse.result == false) {
-  //     ToastComponent.showDialog(orderCreateResponse.message, context,
-  //         gravity: Toast.CENTER, duration: Toast.LENGTH_LONG);
-  //     return;
-  //   }
-  //
-  //   Navigator.push(context, MaterialPageRoute(builder: (context) {
-  //     return OrderList(from_checkout: true);
-  //   }));
-  // }
-
-  pay_by_cod() async {
-    var orderCreateResponse = await PaymentRepository()
-        .getOrderCreateResponseFromCod(_selected_payment_method_key);
-
-    if (orderCreateResponse.result == false) {
-      ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-      Navigator.of(context).pop();
+    if (!mounted) return;
+    if (response.result != true) {
+      setState(() => _isPlacingOrder = false);
+      ToastComponent.showDialog(
+          response.message ?? 'Could not place your order. Please try again.',
+          context,
+          gravity: ToastGravity.CENTER,
+          duration: Toast.LENGTH_LONG);
       return;
     }
 
-    Navigator.push(context, MaterialPageRoute(builder: (context) {
+    _orderPlaced = true;
+    setState(() {});
+    final message =
+        _buildWhatsAppOrderMessage(items, response.combined_order_id);
+    final whatsappUri = Uri.https('wa.me', '/916353802072', {'text': message});
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        whatsappUri,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('WhatsApp launch failed: $error\n$stackTrace');
+    }
+
+    if (!mounted) return;
+    if (!opened) {
+      ToastComponent.showDialog(
+          'Order placed, but WhatsApp could not be opened.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+    }
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) {
       return OrderList(from_checkout: true);
     }));
   }
 
-  pay_by_manual_payment() async {
-    var orderCreateResponse = await PaymentRepository()
-        .getOrderCreateResponseFromManualPayment(_selected_payment_method_key);
+  String _buildWhatsAppOrderMessage(List<CartItem> items, int? orderId) {
+    final buffer = StringBuffer()
+      ..writeln('Hello, I have placed an order.')
+      ..writeln('Order ID: ${orderId ?? 'N/A'}')
+      ..writeln()
+      ..writeln('Items:');
 
-    if (orderCreateResponse.result == false) {
-      ToastComponent.showDialog(orderCreateResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-      Navigator.of(context).pop();
-      return;
+    for (var index = 0; index < items.length; index++) {
+      final item = items[index];
+      final quantity = item.quantity ?? 1;
+      final currency = item.currency_symbol ?? '₹';
+      final unitPrice = (item.price ?? 0) + (item.tax ?? 0);
+      final lineTotal = unitPrice * quantity;
+      buffer
+        ..writeln('${index + 1}. ${item.product_name ?? 'Product'}')
+        ..writeln('   Quantity: $quantity')
+        ..writeln('   Amount: $currency${lineTotal.toStringAsFixed(2)}');
+      final variation = item.variation?.trim();
+      if (variation != null && variation.isNotEmpty) {
+        buffer.writeln('   Variant: $variation');
+      }
     }
 
-    Navigator.push(context, MaterialPageRoute(builder: (context) {
-      return OrderList(from_checkout: true);
-    }));
-  }
-
-  onPaymentMethodItemTap(index) {
-    if (_selected_payment_method_key !=
-        _paymentTypeList[index].payment_type_key) {
-      setState(() {
-        _selected_payment_method_index = index;
-        _selected_payment_method = _paymentTypeList[index].payment_type;
-        _selected_payment_method_key = _paymentTypeList[index].payment_type_key;
-      });
-    }
-
-    //print(_selected_payment_method);
-    //print(_selected_payment_method_key);
-  }
-
-  onPressDetails() {
-    showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-              contentPadding: EdgeInsets.only(
-                  top: 16.0, left: 2.0, right: 2.0, bottom: 2.0),
-              content: Padding(
-                padding: const EdgeInsets.only(left: 8.0, right: 16.0),
-                child: Container(
-                  height: 150,
-                  child: Column(
-                    children: [
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 120,
-                                child: Text(
-                                  AppLocalizations.of(context)!
-                                      .checkout_screen_subtotal,
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                      color: MyTheme.font_grey,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              Spacer(),
-                              Text(
-                                _subTotalString,
-                                style: TextStyle(
-                                    color: MyTheme.font_grey,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          )),
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 120,
-                                child: Text(
-                                  AppLocalizations.of(context)!
-                                      .checkout_screen_shipping_cost,
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                      color: MyTheme.font_grey,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              Spacer(),
-                              Text(
-                                _shippingCostString,
-                                style: TextStyle(
-                                    color: MyTheme.font_grey,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          )),
-                      // Padding(
-                      //     padding: const EdgeInsets.only(bottom: 8),
-                      //     child: Row(
-                      //       children: [
-                      //         Container(
-                      //           width: 120,
-                      //           child: Text(
-                      //             AppLocalizations.of(context).checkout_screen_shipping_cost,
-                      //             textAlign: TextAlign.end,
-                      //             style: TextStyle(
-                      //                 color: MyTheme.font_grey,
-                      //                 fontSize: 14,
-                      //                 fontWeight: FontWeight.w600),
-                      //           ),
-                      //         ),
-                      //         Spacer(),
-                      //         Text(
-                      //           _shippingCostString,
-                      //           style: TextStyle(
-                      //               color: MyTheme.font_grey,
-                      //               fontSize: 14,
-                      //               fontWeight: FontWeight.w600),
-                      //         ),
-                      //       ],
-                      //     )),
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 120,
-                                child: Text(
-                                  AppLocalizations.of(context)!
-                                      .checkout_screen_discount,
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                      color: MyTheme.font_grey,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              Spacer(),
-                              Text(
-                                _discountString,
-                                style: TextStyle(
-                                    color: MyTheme.font_grey,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          )),
-                      Divider(),
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 120,
-                                child: Text(
-                                  AppLocalizations.of(context)!
-                                      .checkout_screen_grand_total,
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                      color: MyTheme.font_grey,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              Spacer(),
-                              Text(
-                                _totalString,
-                                style: TextStyle(
-                                    color: MyTheme.accent_color,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          )),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                ElevatedButton(
-                  child: Text(
-                    AppLocalizations.of(context)!.common_close_in_all_lower,
-                    style: TextStyle(color: MyTheme.medium_grey),
-                  ),
-                  onPressed: () {
-                    Navigator.of(context, rootNavigator: true).pop();
-                  },
-                ),
-              ],
-            ));
+    buffer
+      ..writeln()
+      ..writeln('Order summary:')
+      ..writeln('Subtotal: $_subTotalString')
+      ..writeln('Shipping: $_shippingCostString')
+      ..writeln('Tax: $_taxString')
+      ..writeln('Discount: $_discountString')
+      ..writeln('Grand total: $_totalString');
+    return buffer.toString();
   }
 
   @override
@@ -618,348 +247,269 @@ class _CheckoutState extends State<Checkout> {
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
+        backgroundColor: const Color(0xfff5f7fb),
+        appBar: buildAppBar(context),
+        bottomNavigationBar: buildBottomAppBar(context),
+        body: RefreshIndicator(
+          color: MyTheme.accent_color,
           backgroundColor: Colors.white,
-          appBar: buildAppBar(context),
-          bottomNavigationBar: buildBottomAppBar(context),
-          body: Stack(
-            children: [
-              RefreshIndicator(
-                color: MyTheme.accent_color,
-                backgroundColor: Colors.white,
-                onRefresh: _onRefresh,
-                displacement: 0,
-                child: CustomScrollView(
-                  controller: _mainScrollController,
-                  physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics()),
-                  slivers: [
-                    SliverList(
-                      delegate: SliverChildListDelegate([
-                        Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: buildPaymentMethodList(),
-                        ),
-                        Container(
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.only(left: 8.0, right: 16.0),
-                            child: Container(
-                              height: 150,
-                              child: Column(
-                                children: [
-                                  Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 120,
-                                            child: Text(
-                                              AppLocalizations.of(context)!
-                                                  .checkout_screen_subtotal,
-                                              textAlign: TextAlign.end,
-                                              style: TextStyle(
-                                                  color: MyTheme.font_grey,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w600),
-                                            ),
-                                          ),
-                                          Spacer(),
-                                          Text(
-                                            _subTotalString,
-                                            style: TextStyle(
-                                                color: MyTheme.font_grey,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      )),
-                                  Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 120,
-                                            child: Text(
-                                              AppLocalizations.of(context)!
-                                                  .checkout_screen_shipping_cost,
-                                              textAlign: TextAlign.end,
-                                              style: TextStyle(
-                                                  color: MyTheme.font_grey,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w600),
-                                            ),
-                                          ),
-                                          Spacer(),
-                                          Text(
-                                            _shippingCostString,
-                                            style: TextStyle(
-                                                color: MyTheme.font_grey,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      )),
-                                  // Padding(
-                                  //     padding: const EdgeInsets.only(bottom: 8),
-                                  //     child: Row(
-                                  //       children: [
-                                  //         Container(
-                                  //           width: 120,
-                                  //           child: Text(
-                                  //             AppLocalizations.of(context).checkout_screen_shipping_cost,
-                                  //             textAlign: TextAlign.end,
-                                  //             style: TextStyle(
-                                  //                 color: MyTheme.font_grey,
-                                  //                 fontSize: 14,
-                                  //                 fontWeight: FontWeight.w600),
-                                  //           ),
-                                  //         ),
-                                  //         Spacer(),
-                                  //         Text(
-                                  //           _shippingCostString,
-                                  //           style: TextStyle(
-                                  //               color: MyTheme.font_grey,
-                                  //               fontSize: 14,
-                                  //               fontWeight: FontWeight.w600),
-                                  //         ),
-                                  //       ],
-                                  //     )),
-                                  Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 120,
-                                            child: Text(
-                                              AppLocalizations.of(context)!
-                                                  .checkout_screen_discount,
-                                              textAlign: TextAlign.end,
-                                              style: TextStyle(
-                                                  color: MyTheme.font_grey,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w600),
-                                            ),
-                                          ),
-                                          Spacer(),
-                                          Text(
-                                            _discountString,
-                                            style: TextStyle(
-                                                color: MyTheme.font_grey,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      )),
-                                  Divider(),
-                                  Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 120,
-                                            child: Text(
-                                              AppLocalizations.of(context)!
-                                                  .checkout_screen_grand_total,
-                                              textAlign: TextAlign.end,
-                                              style: TextStyle(
-                                                  color: MyTheme.font_grey,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w600),
-                                            ),
-                                          ),
-                                          Spacer(),
-                                          Text(
-                                            _totalString,
-                                            style: TextStyle(
-                                                color: MyTheme.accent_color,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      )),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          height: 140,
-                        ),
-                      ]),
-                    )
-                  ],
+          onRefresh: _onRefresh,
+          child: CustomScrollView(
+            controller: _mainScrollController,
+            physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics()),
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 0),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    _buildCheckoutItemsSection(),
+                    SizedBox(height: 2.h),
+                    _buildOrderSummaryCard(),
+                    SizedBox(height: 3.h),
+                  ]),
                 ),
               ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    /*border: Border(
-                      top: BorderSide(color: MyTheme.light_grey,width: 1.0),
-                    )*/
-                  ),
-                  height: widget.manual_payment_from_order_details! ? 80 : 140,
-                  //color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      children: [
-                        // widget.manual_payment_from_order_details == false
-                        //     ? Padding(
-                        //         padding: const EdgeInsets.only(bottom: 16.0),
-                        //         child: buildApplyCouponRow(context),
-                        //       )
-                        //     : Container(),
-                        Container(
-                          height: 40,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8.0),
-                              color: MyTheme.soft_accent_color),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4.0),
-                            child: Row(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 16.0),
-                                  child: Text(
-                                    AppLocalizations.of(context)!
-                                        .checkout_screen_total_amount,
-                                    style: TextStyle(
-                                        color: MyTheme.font_grey, fontSize: 14),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 8.0),
-                                  child: InkWell(
-                                    onTap: () {
-                                      onPressDetails();
-                                    },
-                                    child: Text(
-                                      AppLocalizations.of(context)!
-                                          .common_see_details,
-                                      style: TextStyle(
-                                        color: MyTheme.font_grey,
-                                        fontSize: 12,
-                                        decoration: TextDecoration.underline,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Spacer(),
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 16.0),
-                                  child: Text(_totalString,
-                                      style: TextStyle(
-                                          color: MyTheme.accent_color,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      ],
-                    ),
-                  ),
-                ),
-              )
             ],
-          )),
+          ),
+        ),
+      ),
     );
   }
 
-  Row buildApplyCouponRow(BuildContext context) {
-    return Row(
+  Widget _buildOrderSummaryCard() {
+    return Container(
+      padding: EdgeInsets.all(4.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.1)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(Icons.receipt_long_outlined,
+                  color: MyTheme.accent_color, size: 19.sp),
+              SizedBox(width: 2.5.w),
+              Text('Order summary',
+                  style: TextStyle(
+                      color: MyTheme.font_grey,
+                      fontSize: 17.sp,
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+          SizedBox(height: 1.5.h),
+          _summaryRow(AppLocalizations.of(context)!.checkout_screen_subtotal,
+              _subTotalString),
+          _summaryRow(
+              AppLocalizations.of(context)!.checkout_screen_shipping_cost,
+              _shippingCostString),
+          _summaryRow(
+              AppLocalizations.of(context)!.checkout_screen_tax, _taxString),
+          _summaryRow(AppLocalizations.of(context)!.checkout_screen_discount,
+              _discountString),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 1.h),
+            child: Divider(color: MyTheme.accent_color.withOpacity(.12)),
+          ),
+          _summaryRow(AppLocalizations.of(context)!.checkout_screen_grand_total,
+              _totalString,
+              isTotal: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCheckoutItemsSection() {
+    final items = _cartShops
+        .expand((shop) => shop.cart_items ?? const <CartItem>[])
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: 42,
-          width: (MediaQuery.of(context).size.width - 32) * (2 / 3),
-          child: TextFormField(
-            controller: _couponController,
-            readOnly: _coupon_applied,
-            autofocus: false,
-            decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!
-                    .checkout_screen_enter_coupon_code,
-                hintStyle:
-                    TextStyle(fontSize: 14.0, color: MyTheme.textfield_grey),
-                enabledBorder: OutlineInputBorder(
-                  borderSide:
-                      BorderSide(color: MyTheme.textfield_grey, width: 0.5),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: const Radius.circular(8.0),
-                    bottomLeft: const Radius.circular(8.0),
+        Padding(
+          padding: EdgeInsets.only(bottom: 1.2.h, left: 1.w),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('Items in your order',
+                    style: TextStyle(
+                        color: MyTheme.font_grey,
+                        fontSize: 17.sp,
+                        fontWeight: FontWeight.w700)),
+              ),
+              if (!_isCartLoading && items.isNotEmpty)
+                Container(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 2.5.w, vertical: .5.h),
+                  decoration: BoxDecoration(
+                    color: MyTheme.soft_accent_color,
+                    borderRadius: BorderRadius.circular(20),
                   ),
+                  child: Text('${items.length} items',
+                      style: TextStyle(
+                          color: MyTheme.accent_color,
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w600)),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide:
-                      BorderSide(color: MyTheme.medium_grey, width: 0.5),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: const Radius.circular(8.0),
-                    bottomLeft: const Radius.circular(8.0),
-                  ),
-                ),
-                contentPadding: EdgeInsets.only(left: 16.0)),
+            ],
           ),
         ),
-        !_coupon_applied
-            ? Container(
-                width: (MediaQuery.of(context).size.width - 32) * (1 / 3),
-                height: 42,
-                child: MaterialButton(
-                  minWidth: MediaQuery.of(context).size.width,
-                  //height: 50,
-                  color: MyTheme.accent_color,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: const BorderRadius.only(
-                    topRight: const Radius.circular(8.0),
-                    bottomRight: const Radius.circular(8.0),
-                  )),
-                  child: Text(
-                    AppLocalizations.of(context)!.checkout_screen_apply_coupon,
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                  ),
-                  onPressed: () {
-                    onCouponApply();
-                  },
+        if (_isCartLoading)
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(5.w),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: MyTheme.accent_color.withOpacity(.1)),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 5.5.w,
+                  height: 5.5.w,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: MyTheme.accent_color),
                 ),
-              )
-            : Container(
-                width: (MediaQuery.of(context).size.width - 32) * (1 / 3),
-                height: 42,
-                child: MaterialButton(
-                  minWidth: MediaQuery.of(context).size.width,
-                  //height: 50,
-                  color: MyTheme.accent_color,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: const BorderRadius.only(
-                    topRight: const Radius.circular(8.0),
-                    bottomRight: const Radius.circular(8.0),
-                  )),
-                  child: Text(
-                    AppLocalizations.of(context)!.checkout_screen_remove,
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                  ),
-                  onPressed: () {
-                    onCouponRemove();
-                  },
-                ),
-              )
+                SizedBox(width: 3.w),
+                Text('Loading your items…',
+                    style:
+                        TextStyle(color: MyTheme.medium_grey, fontSize: 14.sp)),
+              ],
+            ),
+          )
+        else if (items.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(5.w),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: MyTheme.accent_color.withOpacity(.1)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.shopping_bag_outlined,
+                    color: MyTheme.accent_color, size: 22.sp),
+                SizedBox(width: 3.w),
+                Text('No items found in your cart',
+                    style:
+                        TextStyle(color: MyTheme.medium_grey, fontSize: 14.sp)),
+              ],
+            ),
+          )
+        else
+          ...items.map(_buildCheckoutItemCard),
       ],
+    );
+  }
+
+  Widget _buildCheckoutItemCard(CartItem item) {
+    final quantity = item.quantity ?? 1;
+    final currency = item.currency_symbol ?? '₹';
+    final unitPrice = (item.price ?? 0) + (item.tax ?? 0);
+    final itemTotal = unitPrice * quantity;
+    final imagePath = item.product_thumbnail_image ?? '';
+    final imageUrl = imagePath.startsWith('http')
+        ? imagePath
+        : '${AppConfig.BASE_PATH}$imagePath';
+
+    return Container(
+      margin: EdgeInsets.only(bottom: 1.2.h),
+      padding: EdgeInsets.all(3.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.1)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20.w,
+            height: 20.w,
+            child: imagePath.isEmpty
+                ? Icon(Icons.inventory_2_outlined,
+                    color: MyTheme.medium_grey, size: 23.sp)
+                : FadeInImage.assetNetwork(
+                    placeholder: 'assets/placeholder.png',
+                    image: imageUrl,
+                    fit: BoxFit.contain,
+                    imageErrorBuilder: (_, __, ___) => Icon(
+                      Icons.inventory_2_outlined,
+                      color: MyTheme.medium_grey,
+                      size: 23.sp,
+                    ),
+                  ),
+          ),
+          SizedBox(width: 3.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.product_name ?? 'Product',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: MyTheme.font_grey,
+                        fontSize: 15.5.sp,
+                        fontWeight: FontWeight.w600)),
+                if ((item.variation ?? '').trim().isNotEmpty) ...[
+                  SizedBox(height: .3.h),
+                  Text(item.variation!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: MyTheme.medium_grey, fontSize: 13.sp)),
+                ],
+                SizedBox(height: .7.h),
+                Text('$currency${unitPrice.toStringAsFixed(2)} × $quantity',
+                    style: TextStyle(
+                        color: MyTheme.medium_grey, fontSize: 13.5.sp)),
+              ],
+            ),
+          ),
+          SizedBox(width: 2.w),
+          Text('$currency${itemTotal.toStringAsFixed(2)}',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  color: MyTheme.accent_color,
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value, {bool isTotal = false}) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: .7.h),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label,
+                style: TextStyle(
+                    color: isTotal ? MyTheme.font_grey : MyTheme.medium_grey,
+                    fontSize: isTotal ? 15.5.sp : 14.sp,
+                    fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500)),
+          ),
+          Text(value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  color: isTotal ? MyTheme.accent_color : MyTheme.font_grey,
+                  fontSize: isTotal ? 17.sp : 14.sp,
+                  fontWeight: FontWeight.w700)),
+        ],
+      ),
     );
   }
 
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       centerTitle: true,
       leading: Builder(
         builder: (context) => IconButton(
@@ -969,162 +519,79 @@ class _CheckoutState extends State<Checkout> {
       ),
       title: Text(
         AppLocalizations.of(context)!.checkout_screen_checkout,
-        style: TextStyle(fontSize: 16, color: MyTheme.accent_color),
+        style: TextStyle(
+            fontSize: 17.sp,
+            color: MyTheme.accent_color,
+            fontWeight: FontWeight.w600),
       ),
       elevation: 0.0,
       titleSpacing: 0,
     );
   }
 
-  buildPaymentMethodList() {
-    if (_isInitial && _paymentTypeList.length == 0) {
-      return SingleChildScrollView(
-          child: ShimmerHelper()
-              .buildListShimmer(item_count: 5, item_height: 100.0));
-    } else if (_paymentTypeList.length > 0) {
-      return SingleChildScrollView(
-        child: ListView.builder(
-          itemCount: 1,
-          scrollDirection: Axis.vertical,
-          physics: NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
-          itemBuilder: (context, index) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: buildPaymentMethodItemCard(1),
-            );
-          },
-        ),
-      );
-    } else if (!_isInitial && _paymentTypeList.length == 0) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.common_no_payment_method_added,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
-    }
-  }
-
-  GestureDetector buildPaymentMethodItemCard(index) {
-    return GestureDetector(
-      onTap: () {
-        onPaymentMethodItemTap(index);
-      },
-      child: Stack(
-        children: [
-          Card(
-            shape: RoundedRectangleBorder(
-              side: _selected_payment_method_key ==
-                      _paymentTypeList[index].payment_type_key
-                  ? BorderSide(color: MyTheme.accent_color, width: 2.0)
-                  : BorderSide(color: MyTheme.light_grey, width: 1.0),
-              borderRadius: BorderRadius.circular(8.0),
-            ),
-            elevation: 0.0,
-            child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: <Widget>[
-                  Container(
-                      width: 100,
-                      height: 100,
-                      child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child:
-                              /*Image.asset(
-                          _paymentTypeList[index].image,
-                          fit: BoxFit.fitWidth,
-                        ),*/
-                              FadeInImage.assetNetwork(
-                            placeholder: 'assets/placeholder.png',
-                            image: _paymentTypeList[index].payment_type ==
-                                    "manual_payment"
-                                ? AppConfig.BASE_PATH +
-                                    _paymentTypeList[index].image
-                                : _paymentTypeList[index].image,
-                            fit: BoxFit.fitWidth,
-                          ))),
-                  Container(
-                    width: 150,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(left: 8.0),
-                          child: Text(
-                            _paymentTypeList[index].title,
-                            textAlign: TextAlign.left,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.font_grey,
-                                fontSize: 14,
-                                height: 1.6,
-                                fontWeight: FontWeight.w400),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ]),
-          ),
-          Positioned(
-            right: 16,
-            top: 16,
-            child: buildPaymentMethodCheckContainer(
-                _selected_payment_method_key ==
-                    _paymentTypeList[index].payment_type_key),
-          )
-        ],
-      ),
-    );
-  }
-
-  Container buildPaymentMethodCheckContainer(bool check) {
-    return check
-        ? Container(
-            height: 16,
-            width: 16,
-            decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16.0), color: Colors.green),
-            child: Padding(
-              padding: const EdgeInsets.all(3),
-              child: Icon(Icons.check, color: Colors.white, size: 10),
-            ),
-          )
-        : Container();
-  }
-
-  BottomAppBar buildBottomAppBar(BuildContext context) {
-    return BottomAppBar(
+  Widget buildBottomAppBar(BuildContext context) {
+    return SafeArea(
+      top: false,
       child: Container(
-        color: Colors.transparent,
-        height: 50,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 1.2.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: MyTheme.accent_color.withOpacity(.08),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            MaterialButton(
-              minWidth: MediaQuery.of(context).size.width,
-              height: 50,
-              color: MyTheme.accent_color,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(0.0),
+            Row(
+              children: [
+                const Spacer(),
+                Text(_totalString,
+                    style: TextStyle(
+                        color: MyTheme.accent_color,
+                        fontSize: 17.sp,
+                        fontWeight: FontWeight.w700)),
+              ],
+            ),
+            SizedBox(height: 1.2.h),
+            SizedBox(
+              width: double.infinity,
+              height: (7.h).clamp(48.0, 60.0).toDouble(),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: MyTheme.accent_color,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: MyTheme.accent_color.withOpacity(.3),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  elevation: 2,
+                ),
+                onPressed: _isCartLoading ||
+                        _isSummaryLoading ||
+                        _isPlacingOrder ||
+                        _orderPlaced ||
+                        _cartShops.every((shop) =>
+                            (shop.cart_items ?? const <CartItem>[]).isEmpty) ||
+                        widget.manual_payment_from_order_details == true
+                    ? null
+                    : onPressPlaceOrderOrProceed,
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: Text(
+                  _isPlacingOrder
+                      ? 'Placing order…'
+                      : _orderPlaced
+                          ? 'Order placed'
+                          : AppLocalizations.of(context)!
+                              .checkout_screen_place_my_order,
+                  style:
+                      TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700),
+                ),
               ),
-              child: Text(
-                widget.manual_payment_from_order_details!
-                    ? AppLocalizations.of(context)!.common_proceed_in_all_caps
-                    : AppLocalizations.of(context)!
-                        .checkout_screen_place_my_order,
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600),
-              ),
-              onPressed: () {
-                onPressPlaceOrderOrProceed();
-              },
-            )
+            ),
           ],
         ),
       ),

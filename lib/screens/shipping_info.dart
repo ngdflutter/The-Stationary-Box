@@ -224,27 +224,26 @@ class _ShippingInfoState extends State<ShippingInfo> {
                   ),
                   if (is_logged_in.$ == true && !_isInitial)
                     Padding(
-                      padding: EdgeInsets.fromLTRB(4.w, 1.h, 4.w, 3.h),
+                      padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 3.h),
                       child: SizedBox(
                         width: double.infinity,
-                        child: OutlinedButton.icon(
+                        child: FilledButton.icon(
                           onPressed: _openAddressPage,
-                          icon: Icon(Icons.location_on_outlined,
-                              color: MyTheme.accent_color),
-                          style: OutlinedButton.styleFrom(
+                          icon: const Icon(Icons.add_location_alt_outlined),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: MyTheme.soft_accent_color,
                             foregroundColor: MyTheme.accent_color,
-                            side: BorderSide(
-                                color: MyTheme.accent_color.withOpacity(.28)),
                             padding: EdgeInsets.symmetric(
-                                horizontal: 4.w, vertical: 1.5.h),
+                                horizontal: 4.w, vertical: 1.7.h),
                             shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
+                                borderRadius: BorderRadius.circular(16)),
                           ),
                           label: Text(
                             AppLocalizations.of(context)!
                                 .shipping_info_screen_go_to_address,
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 14.sp),
+                            style: TextStyle(
+                                fontSize: 13.sp, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
@@ -275,305 +274,251 @@ class _ShippingInfoState extends State<ShippingInfo> {
         ),
       ),
       title: Text(
-        _shipping_cost_string == '. . .'
-            ? AppLocalizations.of(context)!.shipping_info_screen_shipping_cost
-            : '${AppLocalizations.of(context)!.shipping_info_screen_shipping_cost}  $_shipping_cost_string',
-        style: TextStyle(fontSize: 16, color: MyTheme.accent_color),
+        AppLocalizations.of(context)!.shipping_info_screen_address,
+        style: TextStyle(
+            fontSize: 17.sp,
+            color: MyTheme.accent_color,
+            fontWeight: FontWeight.w600),
       ),
       elevation: 0.0,
       titleSpacing: 0,
     );
   }
 
-  buildShippingInfoList() {
+  Widget buildShippingInfoList() {
     if (is_logged_in.$ == false) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.common_login_warning,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
-    } else if (_isInitial && _shippingAddressList.isEmpty) {
-      return SingleChildScrollView(
-          child: ShimmerHelper()
-              .buildListShimmer(item_count: 5, item_height: 100.0));
-    } else if (_addressLoadError != null) {
-      return Container(
-        margin: EdgeInsets.only(top: 4.h),
-        padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.h),
-        decoration: BoxDecoration(
-          color: MyTheme.soft_accent_color.withOpacity(.55),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EmptyState(
-              title: 'Could not load addresses',
-              subtitle: _addressLoadError,
-              icon: Icons.location_off_outlined,
-              compact: true,
-            ),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: fetchShippingAddressList,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry loading addresses'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: MyTheme.accent_color,
-                  foregroundColor: Colors.white,
-                  padding: EdgeInsets.symmetric(vertical: 1.5.h),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ),
-          ],
-        ),
+      return EmptyState(
+        icon: Icons.lock_outline_rounded,
+        title: AppLocalizations.of(context)!.common_login_warning,
+        subtitle: 'Sign in to choose a delivery address.',
+        compact: true,
       );
-    } else if (_shippingAddressList.length > 0) {
-      return SingleChildScrollView(
-        child: ListView.builder(
-          itemCount: _shippingAddressList.length,
-          scrollDirection: Axis.vertical,
-          physics: NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
-          itemBuilder: (context, index) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 4.0),
-              child: buildShippingInfoItemCard(index),
-            );
-          },
-        ),
-      );
-    } else if (!_isInitial && _shippingAddressList.length == 0) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.common_no_address_added,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
     }
+    if (_isInitial && _shippingAddressList.isEmpty) {
+      return ShimmerHelper().buildListShimmer(item_count: 3, item_height: 27.w);
+    }
+    if (_addressLoadError != null) {
+      return Column(
+        children: [
+          EmptyState(
+            title: 'Could not load addresses',
+            subtitle: _addressLoadError,
+            icon: Icons.location_off_outlined,
+            compact: true,
+          ),
+          SizedBox(height: 1.h),
+          OutlinedButton.icon(
+            onPressed: fetchShippingAddressList,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Try again'),
+          ),
+        ],
+      );
+    }
+    if (_shippingAddressList.isEmpty) {
+      return EmptyState(
+        icon: Icons.location_on_outlined,
+        title: AppLocalizations.of(context)!.common_no_address_added,
+        subtitle: 'Add a delivery address to continue with your order.',
+        compact: true,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(bottom: 1.8.h, left: 1.w, right: 1.w),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Choose a delivery address',
+                  style: TextStyle(
+                      color: MyTheme.font_grey,
+                      fontSize: 19.sp,
+                      fontWeight: FontWeight.w700)),
+              SizedBox(height: .5.h),
+              Text('Select where you would like your order delivered.',
+                  style:
+                      TextStyle(color: MyTheme.medium_grey, fontSize: 12.5.sp)),
+            ],
+          ),
+        ),
+        ...List.generate(
+            _shippingAddressList.length, buildShippingInfoItemCard),
+      ],
+    );
   }
 
-  GestureDetector buildShippingInfoItemCard(index) {
+  Widget buildShippingInfoItemCard(int index) {
+    final address = _shippingAddressList[index];
+    final isSelected = _seleted_shipping_address == address.id;
+    final isDefault = address.set_default == 1;
+
     return GestureDetector(
       onTap: () {
-        if (_seleted_shipping_address != _shippingAddressList[index].id) {
+        if (_seleted_shipping_address != address.id) {
           setState(() {
-            _seleted_shipping_address = _shippingAddressList[index].id;
+            _seleted_shipping_address = address.id ?? 0;
           });
           onAddressSwitch();
         }
       },
-      child: Card(
-        shape: RoundedRectangleBorder(
-          side: _seleted_shipping_address == _shippingAddressList[index].id
-              ? BorderSide(color: MyTheme.accent_color, width: 2.0)
-              : BorderSide(color: MyTheme.light_grey, width: 1.0),
-          borderRadius: BorderRadius.circular(8.0),
+      child: Container(
+        margin: EdgeInsets.only(bottom: 1.6.h),
+        padding: EdgeInsets.all(4.w),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xffedf3fc) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected
+                ? MyTheme.accent_color
+                : MyTheme.accent_color.withOpacity(.12),
+            width: isSelected ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: MyTheme.accent_color.withOpacity(isSelected ? .08 : .035),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
-        elevation: 0.0,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 75,
-                      child: Text(
-                        AppLocalizations.of(context)!
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 11.w,
+                  height: 11.w,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(Icons.location_on_outlined,
+                      color: MyTheme.accent_color, size: 20.sp),
+                ),
+                SizedBox(width: 3.w),
+                Expanded(
+                  child: Text(
+                    address.address?.trim().isNotEmpty == true
+                        ? address.address!
+                        : AppLocalizations.of(context)!
                             .shipping_info_screen_address,
-                        style: TextStyle(
-                          color: MyTheme.grey_153,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 175,
-                      child: Text(
-                        _shippingAddressList[index].address,
-                        maxLines: 2,
-                        style: TextStyle(
-                            color: MyTheme.dark_grey,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    Spacer(),
-                    buildShippingOptionsCheckContainer(
-                        _seleted_shipping_address ==
-                            _shippingAddressList[index].id)
-                  ],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: MyTheme.font_grey,
+                        fontSize: 15.5.sp,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 75,
-                      child: Text(
-                        AppLocalizations.of(context)!.shipping_info_screen_city,
-                        style: TextStyle(
-                          color: MyTheme.grey_153,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 200,
-                      child: Text(
-                        _shippingAddressList[index].city_name,
-                        maxLines: 2,
-                        style: TextStyle(
-                            color: MyTheme.dark_grey,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
+                SizedBox(width: 2.w),
+                Container(
+                  width: 6.w,
+                  height: 6.w,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color:
+                        isSelected ? MyTheme.accent_color : Colors.transparent,
+                    border: Border.all(
+                        color: isSelected
+                            ? MyTheme.accent_color
+                            : MyTheme.medium_grey.withOpacity(.45),
+                        width: 1.5),
+                  ),
+                  child: isSelected
+                      ? Icon(Icons.check_rounded,
+                          color: Colors.white, size: 14.sp)
+                      : null,
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 75,
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .shipping_info_screen_state,
-                        style: TextStyle(
-                          color: MyTheme.grey_153,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 200,
-                      child: Text(
-                        _shippingAddressList[index].state_name,
-                        maxLines: 2,
-                        style: TextStyle(
-                            color: MyTheme.dark_grey,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 75,
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .shipping_info_screen_country,
-                        style: TextStyle(
-                          color: MyTheme.grey_153,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 200,
-                      child: Text(
-                        _shippingAddressList[index].country_name,
-                        maxLines: 2,
-                        style: TextStyle(
-                            color: MyTheme.dark_grey,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 75,
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .order_details_screen_postal_code,
-                        style: TextStyle(
-                          color: MyTheme.grey_153,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 200,
-                      child: Text(
-                        _shippingAddressList[index].postal_code,
-                        maxLines: 2,
-                        style: TextStyle(
-                            color: MyTheme.dark_grey,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 75,
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .shipping_info_screen_phone,
-                        style: TextStyle(
-                          color: MyTheme.grey_153,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 200,
-                      child: Text(
-                        _shippingAddressList[index].phone,
-                        maxLines: 2,
-                        style: TextStyle(
-                            color: MyTheme.dark_grey,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
+              ],
+            ),
+            if (isDefault) ...[
+              SizedBox(height: 1.h),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Container(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 2.5.w, vertical: .5.h),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text('Default address',
+                      style: TextStyle(
+                          color: MyTheme.accent_color,
+                          fontSize: 11.5.sp,
+                          fontWeight: FontWeight.w600)),
                 ),
               ),
             ],
-          ),
+            SizedBox(height: 1.5.h),
+            Wrap(
+              spacing: 1.5.w,
+              runSpacing: .8.h,
+              children: [
+                _addressDetailChip(
+                    Icons.location_city_outlined, address.city_name ?? ''),
+                _addressDetailChip(
+                    Icons.map_outlined, address.state_name ?? ''),
+                _addressDetailChip(
+                    Icons.public_outlined, address.country_name ?? ''),
+                if (address.postal_code?.isNotEmpty == true)
+                  _addressDetailChip(
+                      Icons.markunread_mailbox_outlined, address.postal_code!),
+              ],
+            ),
+            if (address.phone?.isNotEmpty == true) ...[
+              SizedBox(height: 1.5.h),
+              Row(
+                children: [
+                  Icon(Icons.phone_outlined,
+                      color: MyTheme.medium_grey, size: 15.sp),
+                  SizedBox(width: 2.w),
+                  Text(address.phone!,
+                      style: TextStyle(
+                          color: MyTheme.font_grey,
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w500)),
+                  const Spacer(),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  Container buildShippingOptionsCheckContainer(bool check) {
-    return check
-        ? Container(
-            height: 16,
-            width: 16,
-            decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16.0), color: Colors.green),
-            child: Padding(
-              padding: const EdgeInsets.all(3),
-              child: Icon(Icons.check, color: Colors.white, size: 10),
-            ),
-          )
-        : Container();
+  Widget _addressDetailChip(IconData icon, String value) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 2.5.w, vertical: .8.h),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(.8),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: MyTheme.accent_color, size: 13.sp),
+          SizedBox(width: 1.5.w),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 50.w),
+            child: Text(value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: MyTheme.font_grey,
+                    fontSize: 12.5.sp,
+                    fontWeight: FontWeight.w500)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget buildBottomAppBar(BuildContext context) {
@@ -582,30 +527,73 @@ class _ShippingInfoState extends State<ShippingInfo> {
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(4.w, 1.2.h, 4.w, 1.2.h),
-        color: MyTheme.soft_accent_color,
-        child: SizedBox(
-          height: (7.h).clamp(48.0, 60.0).toDouble(),
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: MyTheme.accent_color,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: MyTheme.accent_color.withOpacity(.28),
-              disabledForegroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: MyTheme.accent_color.withOpacity(.08),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(1.w, 0, 1.w, 1.h),
+              child: Row(
+                children: [
+                  Icon(Icons.local_shipping_outlined,
+                      color: MyTheme.accent_color, size: 16.sp),
+                  SizedBox(width: 2.w),
+                  Expanded(
+                    child: Text(
+                      _shipping_cost_string == '. . .'
+                          ? 'Shipping cost calculated at checkout'
+                          : 'Shipping cost',
+                      style: TextStyle(
+                          color: MyTheme.medium_grey, fontSize: 11.5.sp),
+                    ),
+                  ),
+                  if (_shipping_cost_string != '. . .')
+                    Text(_shipping_cost_string,
+                        style: TextStyle(
+                            color: MyTheme.accent_color,
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w700)),
+                ],
               ),
-              elevation: 2,
             ),
-            onPressed: _isInitial || _seleted_shipping_address == 0
-                ? null
-                : () => onPressProceed(context),
-            child: Text(
-              AppLocalizations.of(context)!
-                  .shipping_info_screen_btn_proceed_to_checkout,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w600),
+            SizedBox(
+              width: double.infinity,
+              height: (7.h).clamp(48.0, 60.0).toDouble(),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: MyTheme.accent_color,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor:
+                      MyTheme.accent_color.withOpacity(.28),
+                  disabledForegroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 2,
+                ),
+                onPressed: _isInitial || _seleted_shipping_address == 0
+                    ? null
+                    : () => onPressProceed(context),
+                label: Text(
+                  AppLocalizations.of(context)!
+                      .shipping_info_screen_btn_proceed_to_checkout,
+                  textAlign: TextAlign.center,
+                  style:
+                      TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w600),
+                ),
+                icon: const Icon(Icons.arrow_forward_rounded),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

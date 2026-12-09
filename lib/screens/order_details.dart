@@ -373,7 +373,7 @@ class _OrderDetailsState extends State<OrderDetails> {
         textDirection:
             app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: MyTheme.soft_accent_color,
           appBar: buildAppBar(context),
           body: RefreshIndicator(
             color: MyTheme.accent_color,
@@ -386,7 +386,7 @@ class _OrderDetailsState extends State<OrderDetails> {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: _orderDetails != null
                           ? buildTimeLineTiles()
                           : buildTimeLineShimmer()),
@@ -394,7 +394,7 @@ class _OrderDetailsState extends State<OrderDetails> {
                 SliverList(
                     delegate: SliverChildListDelegate([
                   Padding(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: _orderDetails != null
                         ? buildOrderDetailsTopCard()
                         : ShimmerHelper().buildBasicShimmer(height: 150.0),
@@ -402,18 +402,26 @@ class _OrderDetailsState extends State<OrderDetails> {
                 ])),
                 SliverList(
                     delegate: SliverChildListDelegate([
-                  Center(
-                    child: Text(
-                      AppLocalizations.of(context)!
-                          .order_details_screen_ordered_product,
-                      style: TextStyle(
-                          color: MyTheme.font_grey,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    child: Row(
+                      children: [
+                        Icon(Icons.inventory_2_outlined,
+                            color: MyTheme.accent_color, size: 22),
+                        const SizedBox(width: 10),
+                        Text(
+                          AppLocalizations.of(context)!
+                              .order_details_screen_ordered_product,
+                          style: TextStyle(
+                              color: MyTheme.font_grey,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ],
                     ),
                   ),
                   Padding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                       child: _orderedItemList.length == 0 && _orderItemsInit
                           ? ShimmerHelper().buildBasicShimmer(height: 100.0)
                           : (_orderedItemList.length > 0
@@ -427,60 +435,47 @@ class _OrderDetailsState extends State<OrderDetails> {
                                   ),
                                 ))),
                   Padding(
-                    padding: const EdgeInsets.only(left: 20, right: 20),
-                    child: Container(
-                      height: 30,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          Container(
-                            child: Text(
-                              'Track Your Order',
-                              style: TextStyle(
-                                  color: MyTheme.accent_color,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600),
-                            ),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: Row(
+                      children: [
+                        Icon(Icons.local_shipping_outlined,
+                            color: MyTheme.accent_color, size: 21),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            'Track Your Order',
+                            style: TextStyle(
+                                color: MyTheme.font_grey,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600),
                           ),
-                          Container(
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: MyTheme.accent_color,
-                              borderRadius: BorderRadius.circular(15),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _launchURL,
+                          icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                          label: const Text('Track'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: MyTheme.accent_color,
+                            foregroundColor: Colors.white,
+                            elevation: 2,
+                            minimumSize: const Size(110, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            child: ElevatedButton(
-                              //onPressed:_launchURL ,
-                              onPressed: _launchURL,
-                              child: Center(
-                                child: Text(
-                                  'Track',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                            ),
-                          )
-                        ],
-                      ),
+                            textStyle: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 ])),
                 SliverList(
                     delegate: SliverChildListDelegate([
                   Padding(
-                    padding:
-                        const EdgeInsets.only(left: 16, right: 16, top: 30),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 75,
-                        ),
-                        buildBottomSection()
-                      ],
-                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: buildBottomSection(),
                   )
                 ])),
                 SliverList(
@@ -501,145 +496,63 @@ class _OrderDetailsState extends State<OrderDetails> {
     if (!await launch(url)) throw 'Could not launch $url';
   }
 
-  buildBottomSection() {
-    return Expanded(
-      child: _orderDetails != null
-          ? Column(
-              children: [
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 120,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .order_details_screen_sub_total,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                                color: MyTheme.font_grey,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Spacer(),
-                        Text(
-                          _orderDetails.subtotal,
-                          style: TextStyle(
-                              color: MyTheme.font_grey,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    )),
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 120,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .order_details_screen_tax,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                                color: MyTheme.font_grey,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Spacer(),
-                        Text(
-                          _orderDetails.tax,
-                          style: TextStyle(
-                              color: MyTheme.font_grey,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    )),
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 120,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .order_details_screen_shipping_cost,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                                color: MyTheme.font_grey,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Spacer(),
-                        Text(
-                          _orderDetails.shipping_cost,
-                          style: TextStyle(
-                              color: MyTheme.font_grey,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    )),
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 120,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .order_details_screen_discount,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                                color: MyTheme.font_grey,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Spacer(),
-                        Text(
-                          _orderDetails.coupon_discount,
-                          style: TextStyle(
-                              color: MyTheme.font_grey,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    )),
-                Divider(),
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 120,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .order_details_screen_grand_total,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                                color: MyTheme.font_grey,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Spacer(),
-                        Text(
-                          _orderDetails.grand_total,
-                          style: TextStyle(
-                              color: MyTheme.accent_color,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    )),
-              ],
-            )
-          : ShimmerHelper().buildBasicShimmer(height: 100.0),
+  Widget buildBottomSection() {
+    if (_orderDetails == null) {
+      return ShimmerHelper().buildBasicShimmer(height: 120.0);
+    }
+
+    Widget amountRow(String label, String amount, {bool grandTotal = false}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label,
+                  style: TextStyle(
+                      color: grandTotal ? MyTheme.font_grey : MyTheme.medium_grey,
+                      fontSize: grandTotal ? 14 : 13,
+                      fontWeight: grandTotal ? FontWeight.w700 : FontWeight.w500)),
+            ),
+            Text(amount,
+                style: TextStyle(
+                    color: grandTotal ? MyTheme.accent_color : MyTheme.font_grey,
+                    fontSize: grandTotal ? 17 : 14,
+                    fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(Icons.receipt_long_outlined,
+                  color: MyTheme.accent_color, size: 21),
+              const SizedBox(width: 9),
+              Text('Order summary',
+                  style: TextStyle(
+                      color: MyTheme.font_grey,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          amountRow(AppLocalizations.of(context)!.order_details_screen_sub_total, _orderDetails.subtotal),
+          amountRow(AppLocalizations.of(context)!.order_details_screen_tax, _orderDetails.tax),
+          amountRow(AppLocalizations.of(context)!.order_details_screen_shipping_cost, _orderDetails.shipping_cost),
+          amountRow(AppLocalizations.of(context)!.order_details_screen_discount, _orderDetails.coupon_discount),
+          Divider(color: MyTheme.accent_color.withOpacity(.14)),
+          amountRow(AppLocalizations.of(context)!.order_details_screen_grand_total, _orderDetails.grand_total, grandTotal: true),
+        ],
+      ),
     );
   }
 
@@ -675,660 +588,249 @@ class _OrderDetailsState extends State<OrderDetails> {
     );
   }
 
-  buildTimeLineTiles() {
-    print(_orderDetails.delivery_status);
-    return SizedBox(
-      height: 200,
+  Widget buildTimeLineTiles() {
+    final labels = [
+      AppLocalizations.of(context)!.order_details_screen_timeline_tile_order_placed,
+      AppLocalizations.of(context)!.order_details_screen_timeline_tile_confirmed,
+      AppLocalizations.of(context)!.order_details_screen_timeline_tile_on_delivery,
+      AppLocalizations.of(context)!.order_details_screen_timeline_tile_delivered,
+    ];
+    final icons = [
+      Icons.receipt_long_outlined,
+      Icons.thumb_up_alt_outlined,
+      Icons.local_shipping_outlined,
+      Icons.task_alt_rounded,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
+      ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TimelineTile(
-            axis: TimelineAxis.vertical,
-            alignment: TimelineAlign.end,
-            isFirst: true,
-            startChild: Container(
-              height: 50,
+          Row(
+            children: [
+              Icon(Icons.local_shipping_outlined,
+                  color: MyTheme.accent_color, size: 22),
+              const SizedBox(width: 10),
+              Text('Order progress',
+                  style: TextStyle(
+                      color: MyTheme.font_grey,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 18),
+          ...List.generate(labels.length, (index) {
+            final complete = index <= _stepIndex;
+            final active = index == _stepIndex;
+            return Padding(
+              padding: EdgeInsets.only(bottom: index == labels.length - 1 ? 0 : 14),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   Container(
-                    width: _orderDetails.delivery_status == "pending" ? 36 : 30,
-                    height:
-                        _orderDetails.delivery_status == "pending" ? 36 : 30,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: Colors.redAccent, width: 2),
-
-                      //shape: BoxShape.rectangle,
+                      color: complete ? MyTheme.accent_color : MyTheme.soft_accent_color,
+                      shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Icons.list_alt,
-                      color: Colors.redAccent,
-                      size: 18,
-                    ),
+                    child: Icon(complete ? Icons.check_rounded : icons[index],
+                        size: 18,
+                        color: complete ? Colors.white : MyTheme.medium_grey),
                   ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Container(
-                        height: 1.0,
-                        width: MediaQuery.of(context).size.width * .4,
-                        color: MyTheme.medium_grey_50),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(labels[index],
+                        style: TextStyle(
+                            color: active ? MyTheme.accent_color : MyTheme.font_grey,
+                            fontSize: 14,
+                            fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
                   ),
-                  Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text(
-                      AppLocalizations.of(context)!
-                          .order_details_screen_timeline_tile_order_placed,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: MyTheme.font_grey),
+                  if (active)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: MyTheme.soft_accent_color,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text('Current',
+                          style: TextStyle(
+                              color: MyTheme.accent_color,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600)),
                     ),
-                  )
                 ],
               ),
-            ),
-            indicatorStyle: IndicatorStyle(
-              color: _stepIndex >= 0 ? Colors.green : MyTheme.medium_grey,
-              padding: const EdgeInsets.all(0),
-              iconStyle: _stepIndex >= 0
-                  ? IconStyle(
-                      color: Colors.white, iconData: Icons.check, fontSize: 16)
-                  : null,
-            ),
-            afterLineStyle: _stepIndex >= 1
-                ? LineStyle(
-                    color: Colors.green,
-                    thickness: 5,
-                  )
-                : LineStyle(
-                    color: MyTheme.medium_grey,
-                    thickness: 4,
-                  ),
-          ),
-          TimelineTile(
-            axis: TimelineAxis.vertical,
-            alignment: TimelineAlign.end,
-            startChild: Container(
-              height: 50,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width:
-                        _orderDetails.delivery_status == "confirmed" ? 36 : 30,
-                    height:
-                        _orderDetails.delivery_status == "confirmed" ? 36 : 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: Colors.blue, width: 2),
-
-                      //shape: BoxShape.rectangle,
-                    ),
-                    child: Icon(
-                      Icons.thumb_up_sharp,
-                      color: Colors.blue,
-                      size: 18,
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Container(
-                        height: 1.0,
-                        width: MediaQuery.of(context).size.width * .4,
-                        color: MyTheme.medium_grey_50),
-                  ),
-                  Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text(
-                      AppLocalizations.of(context)!
-                          .order_details_screen_timeline_tile_confirmed,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: MyTheme.font_grey),
-                    ),
-                  )
-                ],
-              ),
-            ),
-            indicatorStyle: IndicatorStyle(
-              color: _stepIndex >= 1 ? Colors.green : MyTheme.medium_grey,
-              padding: const EdgeInsets.all(0),
-              iconStyle: _stepIndex >= 1
-                  ? IconStyle(
-                      color: Colors.white, iconData: Icons.check, fontSize: 16)
-                  : null,
-            ),
-            beforeLineStyle: _stepIndex >= 1
-                ? LineStyle(
-                    color: Colors.green,
-                    thickness: 5,
-                  )
-                : LineStyle(
-                    color: MyTheme.medium_grey,
-                    thickness: 4,
-                  ),
-            afterLineStyle: _stepIndex >= 2
-                ? LineStyle(
-                    color: Colors.green,
-                    thickness: 5,
-                  )
-                : LineStyle(
-                    color: MyTheme.medium_grey,
-                    thickness: 4,
-                  ),
-          ),
-          TimelineTile(
-            axis: TimelineAxis.vertical,
-            alignment: TimelineAlign.end,
-            startChild: Container(
-              height: 50,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width:
-                        _orderDetails.delivery_status == "on_the_way" ? 36 : 30,
-                    height:
-                        _orderDetails.delivery_status == "on_the_way" ? 36 : 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: Colors.amber, width: 2),
-
-                      //shape: BoxShape.rectangle,
-                    ),
-                    child: Icon(
-                      Icons.local_shipping_outlined,
-                      color: Colors.amber,
-                      size: 18,
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Container(
-                        height: 1.0,
-                        width: MediaQuery.of(context).size.width * .4,
-                        color: MyTheme.medium_grey_50),
-                  ),
-                  Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text(
-                      AppLocalizations.of(context)!
-                          .order_details_screen_timeline_tile_on_delivery,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: MyTheme.font_grey),
-                    ),
-                  )
-                ],
-              ),
-            ),
-            indicatorStyle: IndicatorStyle(
-              color: _stepIndex >= 2 ? Colors.green : MyTheme.medium_grey,
-              padding: const EdgeInsets.all(0),
-              iconStyle: _stepIndex >= 2
-                  ? IconStyle(
-                      color: Colors.white, iconData: Icons.check, fontSize: 16)
-                  : null,
-            ),
-            beforeLineStyle: _stepIndex >= 2
-                ? LineStyle(
-                    color: Colors.green,
-                    thickness: 5,
-                  )
-                : LineStyle(
-                    color: MyTheme.medium_grey,
-                    thickness: 4,
-                  ),
-            afterLineStyle: _stepIndex >= 3
-                ? LineStyle(
-                    color: Colors.green,
-                    thickness: 5,
-                  )
-                : LineStyle(
-                    color: MyTheme.medium_grey,
-                    thickness: 4,
-                  ),
-          ),
-          TimelineTile(
-            axis: TimelineAxis.vertical,
-            alignment: TimelineAlign.end,
-            isLast: true,
-            startChild: Container(
-              height: 50,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width:
-                        _orderDetails.delivery_status == "delivered" ? 36 : 30,
-                    height:
-                        _orderDetails.delivery_status == "delivered" ? 36 : 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: Colors.purple, width: 2),
-
-                      //shape: BoxShape.rectangle,
-                    ),
-                    child: Icon(
-                      Icons.done_all,
-                      color: Colors.purple,
-                      size: 18,
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Container(
-                        height: 1.0,
-                        width: MediaQuery.of(context).size.width * .4,
-                        color: MyTheme.medium_grey_50),
-                  ),
-                  Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text(
-                      AppLocalizations.of(context)!
-                          .order_details_screen_timeline_tile_delivered,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: MyTheme.font_grey),
-                    ),
-                  )
-                ],
-              ),
-            ),
-            indicatorStyle: IndicatorStyle(
-              color: _stepIndex >= 3 ? Colors.green : MyTheme.medium_grey,
-              padding: const EdgeInsets.all(0),
-              iconStyle: _stepIndex >= 3
-                  ? IconStyle(
-                      color: Colors.white, iconData: Icons.check, fontSize: 16)
-                  : null,
-            ),
-            beforeLineStyle: _stepIndex >= 3
-                ? LineStyle(
-                    color: Colors.green,
-                    thickness: 5,
-                  )
-                : LineStyle(
-                    color: MyTheme.medium_grey,
-                    thickness: 4,
-                  ),
-          ),
+            );
+          }),
         ],
       ),
     );
   }
 
-  Card buildOrderDetailsTopCard() {
-    return Card(
-      shape: RoundedRectangleBorder(
-        side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
-        borderRadius: BorderRadius.circular(8.0),
+  Widget buildOrderDetailsTopCard() {
+    final address = _orderDetails.shipping_address;
+    final addressLines = <String?>[
+      address.name,
+      address.email,
+      address.address,
+      address.city,
+      address.state,
+      address.country,
+      address.postal_code,
+      address.phone,
+    ].where((value) => value != null && value.toString().trim().isNotEmpty);
+
+    Widget detail(String label, String value, {bool emphasize = false}) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: TextStyle(color: MyTheme.medium_grey, fontSize: 12)),
+          const SizedBox(height: 4),
+          Text(value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: emphasize ? MyTheme.accent_color : MyTheme.font_grey,
+                  fontSize: emphasize ? 15 : 14,
+                  fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600)),
+        ],
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
+        boxShadow: [
+          BoxShadow(
+            color: MyTheme.accent_color.withOpacity(.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      elevation: 0.0,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  "Order Code",
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: detail('Order code', _orderDetails.code, emphasize: true)),
+              const SizedBox(width: 12),
+              detail('Total amount', _orderDetails.grand_total, emphasize: true),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Divider(height: 1, color: MyTheme.accent_color.withOpacity(.12)),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 22,
+            runSpacing: 16,
+            children: [
+              SizedBox(width: 135, child: detail('Order date', _orderDetails.date)),
+              SizedBox(width: 135, child: detail('Payment method', _orderDetails.payment_type)),
+              SizedBox(width: 135, child: detail('Shipping method', _orderDetails.shipping_type_string)),
+              SizedBox(width: 135, child: detail('Delivery status', _orderDetails.delivery_status_string, emphasize: true)),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Divider(height: 1, color: MyTheme.accent_color.withOpacity(.12)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Icon(Icons.location_on_outlined,
+                  color: MyTheme.accent_color, size: 20),
+              const SizedBox(width: 8),
+              Text('Shipping address',
                   style: TextStyle(
                       color: MyTheme.font_grey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                ),
-                Spacer(),
-                Text(
-                  "Shipping Method",
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Row(
-                children: [
-                  Text(
-                    _orderDetails.code,
-                    style: TextStyle(
-                        color: MyTheme.accent_color,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600),
-                  ),
-                  Spacer(),
-                  Text(
-                    _orderDetails.shipping_type_string,
-                    style: TextStyle(
-                      color: MyTheme.grey_153,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Row(
-              children: [
-                Text(
-                  "Order Date",
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                ),
-                Spacer(),
-                Text(
-                  "Payment Method",
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Row(
-                children: [
-                  Text(
-                    _orderDetails.date,
-                    style: TextStyle(
-                      color: MyTheme.grey_153,
-                    ),
-                  ),
-                  Spacer(),
-                  Text(
-                    _orderDetails.payment_type,
-                    style: TextStyle(
-                      color: MyTheme.grey_153,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Row(
-              children: [
-                // Text(
-                //   "Payment Status",
-                //   style: TextStyle(
-                //       color: MyTheme.font_grey,
-                //       fontSize: 13,
-                //       fontWeight: FontWeight.w600),
-                // ),
-                // Spacer(),
-                Text(
-                  "Delivery Status",
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Row(
-                children: [
-                  // Padding(
-                  //   padding: const EdgeInsets.only(right: 8.0),
-                  //   child: Text(
-                  //     _orderDetails.payment_status_string,
-                  //     style: TextStyle(
-                  //       color: MyTheme.grey_153,
-                  //     ),
-                  //   ),
-                  // ),
-                  // buildPaymentStatusCheckContainer(
-                  //     _orderDetails.payment_status),
-                  // Spacer(),
-                  Text(
-                    _orderDetails.delivery_status_string,
-                    style: TextStyle(
-                      color: MyTheme.grey_153,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Row(
-              children: [
-                Text(
-                  "Shipping Address",
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                ),
-                Spacer(),
-                Text(
-                  "Total Amount",
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Row(
-                children: [
-                  Container(
-                    width: (MediaQuery.of(context).size.width - (32.0)) / 2,
-                    // (total_screen_width - padding)/2
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _orderDetails.shipping_address.name != null
-                            ? Text(
-                                "${AppLocalizations.of(context)!.order_details_screen_name}: ${_orderDetails.shipping_address.name}",
-                                maxLines: 3,
-                                style: TextStyle(
-                                  color: MyTheme.grey_153,
-                                ),
-                              )
-                            : Container(),
-                        _orderDetails.shipping_address.email != null
-                            ? Text(
-                                "${AppLocalizations.of(context)!.order_details_screen_email}: ${_orderDetails.shipping_address.email}",
-                                maxLines: 3,
-                                style: TextStyle(
-                                  color: MyTheme.grey_153,
-                                ),
-                              )
-                            : Container(),
-                        Text(
-                          "${AppLocalizations.of(context)!.order_details_screen_address}: ${_orderDetails.shipping_address.address}",
-                          maxLines: 3,
-                          style: TextStyle(
-                            color: MyTheme.grey_153,
-                          ),
-                        ),
-                        Text(
-                          "${AppLocalizations.of(context)!.order_details_screen_city}: ${_orderDetails.shipping_address.city}",
-                          maxLines: 3,
-                          style: TextStyle(
-                            color: MyTheme.grey_153,
-                          ),
-                        ),
-                        Text(
-                          "${AppLocalizations.of(context)!.order_details_screen_country}: ${_orderDetails.shipping_address.country}",
-                          maxLines: 3,
-                          style: TextStyle(
-                            color: MyTheme.grey_153,
-                          ),
-                        ),
-                        Text(
-                          "${AppLocalizations.of(context)!.order_details_screen_state}: ${_orderDetails.shipping_address.state}",
-                          maxLines: 3,
-                          style: TextStyle(
-                            color: MyTheme.grey_153,
-                          ),
-                        ),
-                        Text(
-                          "${AppLocalizations.of(context)!.order_details_screen_phone}: ${_orderDetails.shipping_address.phone}",
-                          maxLines: 3,
-                          style: TextStyle(
-                            color: MyTheme.grey_153,
-                          ),
-                        ),
-                        Text(
-                          "${AppLocalizations.of(context)!.order_details_screen_postal_code}: ${_orderDetails.shipping_address.postal_code}",
-                          maxLines: 3,
-                          style: TextStyle(
-                            color: MyTheme.grey_153,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Spacer(),
-                  Text(
-                    _orderDetails.grand_total,
-                    style: TextStyle(
-                        color: MyTheme.accent_color,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ], ///////
-        ),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...addressLines.map((line) => Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(line.toString(),
+                    style: TextStyle(color: MyTheme.medium_grey, fontSize: 13)),
+              )),
+        ],
       ),
     );
   }
 
-  Card buildOrderedProductItemsCard(index) {
-    return Card(
-      shape: RoundedRectangleBorder(
-        side: new BorderSide(color: MyTheme.light_grey, width: 1.0),
-        borderRadius: BorderRadius.circular(8.0),
+  Widget buildOrderedProductItemsCard(int index) {
+    final item = _orderedItemList[index];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
       ),
-      elevation: 0.0,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Text(
-                _orderedItemList[index].product_name,
-                maxLines: 2,
-                style: TextStyle(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.product_name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
                   color: MyTheme.font_grey,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: MyTheme.soft_accent_color,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Row(
-                children: [
-                  Text(
-                    _orderedItemList[index].quantity.toString() + " x ",
-                    style: TextStyle(
-                        color: MyTheme.font_grey,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                  ),
-                  _orderedItemList[index].variation != "" &&
-                          _orderedItemList[index].variation != null
-                      ? Text(
-                          _orderedItemList[index].variation,
-                          style: TextStyle(
-                              color: MyTheme.font_grey,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600),
-                        )
-                      : Text(
-                          "item",
-                          style: TextStyle(
-                              color: MyTheme.font_grey,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600),
-                        ),
-                  Spacer(),
-                  Text(
-                    _orderedItemList[index].price,
+                child: Text('${item.quantity} × ${item.variation ?? 'item'}',
                     style: TextStyle(
                         color: MyTheme.accent_color,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ],
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+              ),
+              const Spacer(),
+              Text(item.price,
+                  style: TextStyle(
+                      color: MyTheme.accent_color,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+          if (item.refund_section && item.refund_button)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => onTapAskRefund(item.id, item.product_name, _orderDetails.code),
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: Text(AppLocalizations.of(context)!.order_details_screen_ask_for_refund),
+                style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
               ),
             ),
-            _orderedItemList[index].refund_section &&
-                    _orderedItemList[index].refund_button
-                ? InkWell(
-                    onTap: () {
-                      onTapAskRefund(
-                          _orderedItemList[index].id,
-                          _orderedItemList[index].product_name,
-                          _orderDetails.code);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            AppLocalizations.of(context)!
-                                .order_details_screen_ask_for_refund,
-                            style: TextStyle(
-                                color: MyTheme.accent_color,
-                                fontWeight: FontWeight.w600,
-                                decoration: TextDecoration.underline),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 2.0),
-                            child: Icon(
-                              Icons.rotate_left,
-                              color: MyTheme.accent_color,
-                              size: 14,
-                            ),
-                          )
-                        ],
-                      ),
-                    ),
-                  )
-                : Container(),
-            _orderedItemList[index].refund_section &&
-                    _orderedItemList[index].refund_label != ""
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            AppLocalizations.of(context)!
-                                .order_details_screen_refund_status,
-                            style: TextStyle(color: MyTheme.font_grey),
-                          ),
-                          Text(
-                            _orderedItemList[index].refund_label,
-                            style: TextStyle(
-                                color: getRefundRequestLabelColor(
-                                    _orderedItemList[index]
-                                        .refund_request_status)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  )
-                : Container()
-          ],
-        ),
+          if (item.refund_section && item.refund_label != '')
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '${AppLocalizations.of(context)!.order_details_screen_refund_status}: ${item.refund_label}',
+                style: TextStyle(color: getRefundRequestLabelColor(item.refund_request_status)),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1368,7 +870,7 @@ class _OrderDetailsState extends State<OrderDetails> {
       centerTitle: true,
       leading: Builder(
         builder: (context) => IconButton(
-            icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
+            icon: Icon(Icons.arrow_back_rounded, color: MyTheme.accent_color),
             onPressed: () {
               if (widget.from_notification! || widget.go_back == false) {
                 Navigator.push(context, MaterialPageRoute(builder: (context) {
@@ -1381,7 +883,10 @@ class _OrderDetailsState extends State<OrderDetails> {
       ),
       title: Text(
         AppLocalizations.of(context)!.order_details_screen_order_details,
-        style: TextStyle(fontSize: 16, color: MyTheme.accent_color),
+        style: TextStyle(
+            fontSize: 18,
+            color: MyTheme.accent_color,
+            fontWeight: FontWeight.w700),
       ),
       elevation: 0.0,
       titleSpacing: 0,
