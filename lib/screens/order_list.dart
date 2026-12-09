@@ -11,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import 'package:one_context/one_context.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 
 import 'home.dart';
@@ -265,7 +266,7 @@ class _OrderListState extends State<OrderList> {
           textDirection:
               app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
           child: Scaffold(
-              backgroundColor: Colors.white,
+              backgroundColor: const Color(0xfff7f8fc),
               appBar: buildAppBar(context),
               body: Stack(
                 children: [
@@ -296,92 +297,31 @@ class _OrderListState extends State<OrderList> {
 
   buildBottomAppBar(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+      padding: EdgeInsets.fromLTRB(4.w, 0, 4.w, 1.4.h),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          Container(
-            decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.symmetric(
-                    vertical: BorderSide(color: MyTheme.light_grey, width: .5),
-                    horizontal:
-                        BorderSide(color: MyTheme.light_grey, width: 1))),
-            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            height: 36,
-            width: MediaQuery.of(context).size.width * .3,
-            child: new DropdownButton<PaymentStatus>(
-              icon: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: Icon(Icons.expand_more, color: Colors.black54),
-              ),
-              hint: Text(
-                AppLocalizations.of(context)!.order_list_screen_all,
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: 13,
-                ),
-              ),
-              iconSize: 14,
-              underline: SizedBox(),
+          Expanded(
+            child: _buildStatusFilter<PaymentStatus>(
+              icon: Icons.credit_card_rounded,
+              label: AppLocalizations.of(context)!.order_list_screen_payment_status,
               value: _selectedPaymentStatus,
-              items: _dropdownPaymentStatusItems,
-              onChanged: (PaymentStatus? selectedFilter) {
-                setState(() {
-                  _selectedPaymentStatus = selectedFilter;
-                });
+              items: _dropdownPaymentStatusItems ?? [],
+              onChanged: (selected) {
+                setState(() => _selectedPaymentStatus = selected);
                 reset();
                 fetchData();
               },
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Icon(
-              Icons.credit_card,
-              color: MyTheme.font_grey,
-              size: 16,
-            ),
-          ),
-          Spacer(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Icon(
-              Icons.local_shipping_outlined,
-              color: MyTheme.font_grey,
-              size: 16,
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.symmetric(
-                    vertical: BorderSide(color: MyTheme.light_grey, width: .5),
-                    horizontal:
-                        BorderSide(color: MyTheme.light_grey, width: 1))),
-            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            height: 36,
-            width: MediaQuery.of(context).size.width * .35,
-            child: new DropdownButton<DeliveryStatus>(
-              icon: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: Icon(Icons.expand_more, color: Colors.black54),
-              ),
-              hint: Text(
-                AppLocalizations.of(context)!.order_list_screen_all,
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: 13,
-                ),
-              ),
-              iconSize: 14,
-              underline: SizedBox(),
+          SizedBox(width: 2.5.w),
+          Expanded(
+            child: _buildStatusFilter<DeliveryStatus>(
+              icon: Icons.local_shipping_outlined,
+              label: AppLocalizations.of(context)!.order_list_screen_delivery_status,
               value: _selectedDeliveryStatus,
-              items: _dropdownDeliveryStatusItems,
-              onChanged: (DeliveryStatus? selectedFilter) {
-                setState(() {
-                  _selectedDeliveryStatus = selectedFilter;
-                });
+              items: _dropdownDeliveryStatusItems ?? [],
+              onChanged: (selected) {
+                setState(() => _selectedDeliveryStatus = selected);
                 reset();
                 fetchData();
               },
@@ -392,14 +332,213 @@ class _OrderListState extends State<OrderList> {
     );
   }
 
+  Widget _buildStatusFilter<T>({
+    required IconData icon,
+    required String label,
+    required T? value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Container(
+      height: 6.2.h,
+      padding: EdgeInsets.symmetric(horizontal: 2.5.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xffdce2ed)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: MyTheme.accent_color, size: 5.w),
+          SizedBox(width: 2.w),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _showStatusSheet<T>(
+                icon: icon,
+                title: label,
+                selectedValue: value,
+                items: items,
+                onChanged: onChanged,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _selectedStatusName<T>(value, items),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: MyTheme.font_grey,
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Icon(Icons.keyboard_arrow_down_rounded,
+                      color: MyTheme.accent_color, size: 5.w),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _selectedStatusName<T>(
+      T? value, List<DropdownMenuItem<T>> items) {
+    if (value == null) return '';
+    final matches = items.where((item) => item.value == value);
+    final selectedItem = matches.isEmpty ? null : matches.first;
+    if (selectedItem?.child is Text) {
+      return (selectedItem!.child as Text).data ?? '';
+    }
+    return '';
+  }
+
+  Future<void> _showStatusSheet<T>({
+    required IconData icon,
+    required String title,
+    required T? selectedValue,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) async {
+    final selected = await showModalBottomSheet<T>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(maxHeight: 75.h),
+          padding: EdgeInsets.fromLTRB(5.w, 1.5.h, 5.w, 2.5.h),
+          decoration: const BoxDecoration(
+            color: Color(0xfff7f8fc),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 13.w,
+                  height: .6.h,
+                  decoration: BoxDecoration(
+                    color: const Color(0xffc4c9d8),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+              SizedBox(height: 2.h),
+              Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(2.5.w),
+                    decoration: BoxDecoration(
+                      color: MyTheme.soft_accent_color,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon,
+                        color: MyTheme.accent_color, size: 6.w),
+                  ),
+                  SizedBox(width: 3.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: TextStyle(
+                                color: MyTheme.font_grey,
+                                fontSize: 18.sp,
+                                fontWeight: FontWeight.w800)),
+                        SizedBox(height: .3.h),
+                        Text('Choose a status to filter your orders',
+                            style: TextStyle(
+                                color: MyTheme.medium_grey,
+                                fontSize: 12.5.sp)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 2.h),
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: items.map((item) {
+                      final isSelected = item.value == selectedValue;
+                      final itemTitle = item.child is Text
+                          ? ((item.child as Text).data ?? '')
+                          : '';
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: 1.h),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => Navigator.pop(sheetContext, item.value),
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 3.w, vertical: 1.5.h),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? MyTheme.soft_accent_color
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? MyTheme.accent_color
+                                      : const Color(0xffe1e5ee),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(itemTitle,
+                                        style: TextStyle(
+                                            color: MyTheme.font_grey,
+                                            fontSize: 15.sp,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                  Icon(
+                                    isSelected
+                                        ? Icons.radio_button_checked
+                                        : Icons.radio_button_off,
+                                    color: isSelected
+                                        ? MyTheme.accent_color
+                                        : MyTheme.medium_grey,
+                                    size: 6.w,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null && selected != selectedValue) onChanged(selected);
+  }
+
 
 
   buildAppBar(BuildContext context) {
     return PreferredSize(
-      preferredSize: Size.fromHeight(104.0),
+      preferredSize: Size.fromHeight(17.h),
       child: AppBar(
           centerTitle: false,
           backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
           automaticallyImplyLeading: false,
           actions: [
             new Container(),
@@ -407,14 +546,11 @@ class _OrderListState extends State<OrderList> {
           elevation: 0.0,
           titleSpacing: 0,
           flexibleSpace: Padding(
-            padding: const EdgeInsets.fromLTRB(0.0, 16.0, 0.0, 0.0),
+            padding: EdgeInsets.fromLTRB(0, 1.h, 0, 0),
             child: Column(
               children: [
                 Padding(
-                  padding: MediaQuery.of(context).viewPadding.top >
-                          30 //MediaQuery.of(context).viewPadding.top is the statusbar height, with a notch phone it results almost 50, without a notch it shows 24.0.For safety we have checked if its greater than thirty
-                      ? const EdgeInsets.only(top: 36.0)
-                      : const EdgeInsets.only(top: 14.0),
+                  padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top > 30 ? 2.h : .5.h),
                   child: buildTopAppBarContainer(),
                 ),
                 buildBottomAppBar(context)

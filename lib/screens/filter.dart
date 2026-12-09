@@ -46,9 +46,11 @@ class Filter extends StatefulWidget {
   Filter({
     Key? key,
     this.selected_filter = "product",
+    this.isMainTab = false,
   }) : super(key: key);
 
   final String selected_filter;
+  final bool isMainTab;
 
   @override
   _FilterState createState() => _FilterState();
@@ -398,7 +400,7 @@ class _FilterState extends State<Filter> {
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-        drawer: const MainDrawer(),
+        drawer: widget.isMainTab ? const MainDrawer() : null,
         endDrawer: buildFilterDrawer(),
         key: _scaffoldKey,
         backgroundColor: const Color(0xfff7f8fc),
@@ -627,9 +629,8 @@ class _FilterState extends State<Filter> {
               color: selected ? MyTheme.soft_accent_color : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: selected
-                    ? MyTheme.accent_color
-                    : const Color(0xffe1e5ee),
+                color:
+                    selected ? MyTheme.accent_color : const Color(0xffe1e5ee),
               ),
             ),
             child: Row(
@@ -659,9 +660,7 @@ class _FilterState extends State<Filter> {
                   selected
                       ? Icons.radio_button_checked
                       : Icons.radio_button_off,
-                  color: selected
-                      ? MyTheme.accent_color
-                      : MyTheme.medium_grey,
+                  color: selected ? MyTheme.accent_color : MyTheme.medium_grey,
                   size: 6.w,
                 ),
               ],
@@ -699,69 +698,90 @@ class _FilterState extends State<Filter> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                _buildSheetHandle(),
-                SizedBox(height: 2.2.h),
-                Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(2.5.w),
-                      decoration: BoxDecoration(
-                        color: MyTheme.soft_accent_color,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(Icons.sort_rounded,
-                          color: MyTheme.accent_color, size: 6.w),
-                    ),
-                    SizedBox(width: 3.w),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    _buildSheetHandle(),
+                    SizedBox(height: 2.2.h),
+                    Row(
                       children: [
-                        Text(AppLocalizations.of(context)!.filter_screen_sort_products_by,
-                            style: TextStyle(
-                                fontSize: 19.sp,
-                                fontWeight: FontWeight.w800,
-                                color: MyTheme.font_grey)),
-                        SizedBox(height: .3.h),
-                        Text('Find products in the order you prefer',
-                            style: TextStyle(
-                                fontSize: 12.5.sp,
-                                color: MyTheme.medium_grey)),
+                        Container(
+                          padding: EdgeInsets.all(2.5.w),
+                          decoration: BoxDecoration(
+                            color: MyTheme.soft_accent_color,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(Icons.sort_rounded,
+                              color: MyTheme.accent_color, size: 6.w),
+                        ),
+                        SizedBox(width: 3.w),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                AppLocalizations.of(context)!
+                                    .filter_screen_sort_products_by,
+                                style: TextStyle(
+                                    fontSize: 19.sp,
+                                    fontWeight: FontWeight.w800,
+                                    color: MyTheme.font_grey)),
+                            SizedBox(height: .3.h),
+                            Text('Find products in the order you prefer',
+                                style: TextStyle(
+                                    fontSize: 12.5.sp,
+                                    color: MyTheme.medium_grey)),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-                SizedBox(height: 2.h),
-                ...[
-                ['', AppLocalizations.of(context)!.filter_screen_default],
-                ['price_high_to_low', AppLocalizations.of(context)!.filter_screen_price_high_to_low],
-                ['price_low_to_high', AppLocalizations.of(context)!.filter_screen_price_low_to_high],
-                ['new_arrival', AppLocalizations.of(context)!.filter_screen_price_new_arrival],
-                ['popularity', AppLocalizations.of(context)!.filter_screen_popularity],
-                ['top_rated', AppLocalizations.of(context)!.filter_screen_top_rated],
-                ].map((option) {
-                  final selected = _selectedSort == option[0];
-                  return _buildSheetChoiceRow(
-                    icon: option[0].isEmpty
-                        ? Icons.auto_awesome_outlined
-                        : option[0] == 'price_high_to_low'
-                            ? Icons.trending_down
-                            : option[0] == 'price_low_to_high'
-                                ? Icons.trending_up
-                                : option[0] == 'new_arrival'
-                                    ? Icons.fiber_new_outlined
-                                    : option[0] == 'popularity'
-                                        ? Icons.local_fire_department_outlined
-                                        : Icons.star_border_rounded,
-                    title: option[1],
-                    selected: selected,
-                    onTap: () {
-                      setState(() => _selectedSort = option[0]);
-                      setSheetState(() {});
-                      _onSortChange();
-                      Navigator.pop(context);
-                    },
-                  );
-                }),
+                    SizedBox(height: 2.h),
+                    ...[
+                      ['', AppLocalizations.of(context)!.filter_screen_default],
+                      [
+                        'price_high_to_low',
+                        AppLocalizations.of(context)!
+                            .filter_screen_price_high_to_low
+                      ],
+                      [
+                        'price_low_to_high',
+                        AppLocalizations.of(context)!
+                            .filter_screen_price_low_to_high
+                      ],
+                      [
+                        'new_arrival',
+                        AppLocalizations.of(context)!
+                            .filter_screen_price_new_arrival
+                      ],
+                      [
+                        'popularity',
+                        AppLocalizations.of(context)!.filter_screen_popularity
+                      ],
+                      [
+                        'top_rated',
+                        AppLocalizations.of(context)!.filter_screen_top_rated
+                      ],
+                    ].map((option) {
+                      final selected = _selectedSort == option[0];
+                      return _buildSheetChoiceRow(
+                        icon: option[0].isEmpty
+                            ? Icons.auto_awesome_outlined
+                            : option[0] == 'price_high_to_low'
+                                ? Icons.trending_down
+                                : option[0] == 'price_low_to_high'
+                                    ? Icons.trending_up
+                                    : option[0] == 'new_arrival'
+                                        ? Icons.fiber_new_outlined
+                                        : option[0] == 'popularity'
+                                            ? Icons
+                                                .local_fire_department_outlined
+                                            : Icons.star_border_rounded,
+                        title: option[1],
+                        selected: selected,
+                        onTap: () {
+                          setState(() => _selectedSort = option[0]);
+                          setSheetState(() {});
+                          _onSortChange();
+                          Navigator.pop(context);
+                        },
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -1042,12 +1062,20 @@ class _FilterState extends State<Filter> {
     return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
-          Builder(
-            builder: (context) => IconButton(
-              icon: Icon(Icons.menu_rounded, color: MyTheme.accent_color),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
-          ),
+          widget.isMainTab
+              ? Builder(
+                  builder: (context) => IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).openAppDrawerTooltip,
+                    icon: Icon(Icons.menu_rounded, color: MyTheme.accent_color),
+                    onPressed: () => Scaffold.of(context).openDrawer(),
+                  ),
+                )
+              : IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
           Container(
             width: MediaQuery.of(context).size.width * .6,
             child: Container(
@@ -1262,7 +1290,8 @@ class _FilterState extends State<Filter> {
                         ),
                       ),
                       SizedBox(height: 2.h),
-                      _buildFilterSectionTitle('Categories', Icons.category_outlined,
+                      _buildFilterSectionTitle(
+                          'Categories', Icons.category_outlined,
                           count: _selectedCategories.length),
                       _filterCategoryList.isEmpty
                           ? EmptyState(
@@ -1350,7 +1379,8 @@ class _FilterState extends State<Filter> {
     );
   }
 
-  Widget _buildFilterSectionTitle(String title, IconData icon, {int count = 0}) {
+  Widget _buildFilterSectionTitle(String title, IconData icon,
+      {int count = 0}) {
     return Padding(
       padding: EdgeInsets.only(bottom: 1.h),
       child: Row(
@@ -1416,9 +1446,8 @@ class _FilterState extends State<Filter> {
                   dense: true,
                   title: Text(brand.name),
                   value: brand.id,
-                  groupValue: _selectedBrands.isNotEmpty
-                      ? _selectedBrands.first
-                      : null,
+                  groupValue:
+                      _selectedBrands.isNotEmpty ? _selectedBrands.first : null,
                   onChanged: (value) {
                     setState(() {
                       _selectedBrands

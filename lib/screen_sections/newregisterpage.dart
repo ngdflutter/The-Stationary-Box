@@ -2,6 +2,9 @@ import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/repositories/signupotp_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
+import 'package:active_ecommerce_flutter/my_theme.dart';
+import 'package:active_ecommerce_flutter/ui_elements/auth_ui.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 import 'newotpscreen.dart';
 
@@ -43,157 +46,69 @@ class _NewRegisterpageState extends State<NewRegisterpage> {
 
   @override
   Widget build(BuildContext context) {
-    final _screen_height = MediaQuery.of(context).size.height;
-    final _screen_width = MediaQuery.of(context).size.width;
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: Colors.white,
-        body: Stack(
-          children: [
-            Container(
-              width: _screen_width * (3 / 4),
-              child: Image.asset(
-                  "assets/splash_login_registration_background_image.png"),
-            ),
-            Container(
-              width: double.infinity,
-              child: SingleChildScrollView(
+        backgroundColor: const Color(0xfff7f8fc),
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              const AuthHeader(
+                  title: 'Create your account',
+                  subtitle: 'Join our stationery community today'),
+              Padding(
+                padding: EdgeInsets.fromLTRB(6.w, 4.h, 6.w, 3.h),
+                child: Form(
+                  key: _formKey,
                   child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                      padding: const EdgeInsets.only(top: 40.0, bottom: 15),
-                      child: Center(
-                        child: Container(
-                          width: 200,
-                          height: 200,
-                          child: Image.asset(
-                            "assets/newlog.png",
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      )),
-                  GestureDetector(
-                    onTap: () {},
-                    child: Container(
-                      margin: EdgeInsets.only(left: 20, top: 10, right: 10),
-                      height: 50,
-                      width: MediaQuery.of(context).size.width - 40,
-                      child: Center(
-                        child: Text(
-                          'SIGN Up',
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Tell us about your business',
                           style: TextStyle(
-                              letterSpacing: 1.5,
-                              fontSize: 18,
-                              color: Colors.black,
-                              fontFamily: 'Poppins',
-                              fontWeight: FontWeight.w600),
-                        ),
+                              color: MyTheme.font_grey,
+                              fontSize: 17.sp,
+                              fontWeight: FontWeight.w700)),
+                      SizedBox(height: 2.h),
+                      AuthField(
+                        controller: nameController,
+                        label: 'Store name',
+                        icon: Icons.storefront_outlined,
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) return 'Enter store name';
+                          if (val.trim().length < 2) return 'Enter a valid store name';
+                          return null;
+                        },
                       ),
-                    ),
-                  ),
-                  Container(
-                      child: Form(
-                    key: _formKey,
-                    child: Column(children: <Widget>[
-                      Container(
-                          margin: EdgeInsets.only(left: 20, top: 20, right: 20),
-                          height: 80,
-                          width: MediaQuery.of(context).size.width,
-                          child: Center(
-                            child: TextFormField(
-                              controller: nameController,
-                              decoration: InputDecoration(
-                                border: const OutlineInputBorder(
-                                  borderSide: BorderSide(color: Colors.black),
-                                ),
-                                labelText: 'Enter Store Name',
-                              ),
-                              validator: (val) {
-                                if (val!.length == 0)
-                                  return "Enter Store Name";
-                                else if (val.length <= 1)
-                                  return "Your Store Name should be more then 1 char long";
-                                else
-                                  return null;
-                              },
-                              onSaved: (val) => name = val,
-                            ),
-                          )),
-
-                      Container(
-                          margin: EdgeInsets.only(left: 20, top: 10, right: 20),
-                          height: 80,
-                          width: MediaQuery.of(context).size.width,
-                          child: Center(
-                            child: TextFormField(
-                              maxLength: 10,
-                              controller: mobileController,
-                              decoration: InputDecoration(
-                                border: const OutlineInputBorder(
-                                  borderSide: BorderSide(color: Colors.black),
-                                ),
-                                labelText: 'Enter Mobile Number',
-                              ),
-                              validator: (val) {
-                                if (val!.length == 0)
-                                  return "Enter Mobile Number";
-                                else if (val.length <= 9)
-                                  return "Your Mobile Number should be more then 6 char long";
-                                else
-                                  return null;
-                              },
-                              onSaved: (val) => phone = val,
-                            ),
-                          )),
-
-                      //sigin
-                      GestureDetector(
+                      SizedBox(height: 1.8.h),
+                      AuthField(
+                        controller: mobileController,
+                        label: 'Mobile number',
+                        icon: Icons.phone_outlined,
+                        keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        validator: (val) {
+                          if (val == null || val.isEmpty) return 'Enter mobile number';
+                          if (val.length != 10) return 'Enter a valid 10-digit number';
+                          return null;
+                        },
+                      ),
+                      SizedBox(height: 2.5.h),
+                      AuthPrimaryButton(
+                        label: 'Create account',
                         onTap: () {
-                          if (_formKey.currentState!.validate()) {
-                            _formKey.currentState!.save();
-                            onPressSignUp(name!, phone);
+                          final form = _formKey.currentState;
+                          if (form != null && form.validate()) {
+                            onPressSignUp(nameController.text.trim(),
+                                mobileController.text.trim());
                           }
                         },
-                        child: Container(
-                          margin: EdgeInsets.only(left: 20, top: 20, right: 10),
-                          height: 50,
-                          width: MediaQuery.of(context).size.width - 40,
-                          decoration: BoxDecoration(
-                              color: Colors.red,
-                              borderRadius: BorderRadius.circular(15),
-                              boxShadow: [
-                                BoxShadow(
-                                    color: Color(0xA3000000),
-                                    spreadRadius: 1,
-                                    blurRadius: 8,
-                                    offset: Offset(4, 4)),
-                                BoxShadow(
-                                    color: Colors.white,
-                                    spreadRadius: 2,
-                                    blurRadius: 8,
-                                    offset: Offset(-4, -4)),
-                              ]),
-                          child: Center(
-                            child: Text(
-                              'SIGN Up',
-                              style: TextStyle(
-                                  letterSpacing: 1.5,
-                                  fontSize: 18,
-                                  color: Colors.white,
-                                  fontFamily: 'Poppins',
-                                  fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ),
                       ),
-                    ]),
-                  )),
-                ],
-              )),
-            )
-          ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

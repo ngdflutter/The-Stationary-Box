@@ -129,7 +129,7 @@ class _ProfileState extends State<Profile> {
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         key: _scaffoldKey,
-        drawer: MainDrawer(),
+        drawer: widget.show_back_button == true ? null : MainDrawer(),
         backgroundColor: Colors.white,
         appBar: buildAppBar(context),
         body: buildBody(context),
@@ -736,7 +736,7 @@ class _ProfileState extends State<Profile> {
         child: widget.show_back_button!
             ? Builder(
                 builder: (context) => IconButton(
-                  icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
+                  icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               )
@@ -752,7 +752,7 @@ class _ProfileState extends State<Profile> {
                       child: Image.asset(
                         'assets/hamburger.png',
                         height: 16,
-                        color: MyTheme.dark_grey,
+                        color: MyTheme.accent_color,
                       ),
                     ),
                   ),

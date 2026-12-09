@@ -29,7 +29,7 @@ class AddressRepository {
         "Authorization": "Bearer ${access_token.$}",
         "App-Language": app_language.$,
       },
-    );
+    ).timeout(const Duration(seconds: 20));
 
     log("GET_ADDRESS_LIST====$url====${response.body}");
     return addressResponseFromJson(response.body);
@@ -175,10 +175,15 @@ class AddressRepository {
   }
 
   Future<MyStateResponse> getStateListByCountry(
-      {country_id = 0, name = ""}) async {
-    Uri url = Uri.parse(
-        "${AppConfig.BASE_URL}/states-by-country/${country_id}?name=${name}");
-    final response = await http.get(url);
+      {int country_id = 0, String name = ""}) async {
+    final url = Uri.parse("${AppConfig.BASE_URL}/states-by-country/$country_id")
+        .replace(queryParameters: {"name": name});
+    final response = await http.get(url).timeout(const Duration(seconds: 20));
+
+    log("GET_STATES_BY_COUNTRY====$url====${response.statusCode}====${response.body}");
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('State request failed (${response.statusCode})');
+    }
     return myStateResponseFromJson(response.body);
   }
 
@@ -194,13 +199,15 @@ class AddressRepository {
         jsonEncode({"user_id": "$user_id", "address_id": "$address_id"});
 
     Uri url = Uri.parse("${AppConfig.BASE_URL}/shipping_cost");
-    final response = await http.post(url,
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer ${access_token.$}",
-          "App-Language": app_language.$
-        },
-        body: post_body);
+    final response = await http
+        .post(url,
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer ${access_token.$}",
+              "App-Language": app_language.$
+            },
+            body: post_body)
+        .timeout(const Duration(seconds: 20));
 
     print("getShippingCostResponse====${post_body}====${response.body}");
 

@@ -23,10 +23,12 @@ class MyStateResponse {
 
   factory MyStateResponse.fromJson(Map<String, dynamic> json) =>
       MyStateResponse(
-        states:
-            List<MyState>.from(json["data"].map((x) => MyState.fromJson(x))),
-        success: json["success"],
-        status: json["status"],
+        states: (json["data"] is List)
+            ? List<MyState>.from((json["data"] as List).map((item) =>
+                MyState.fromJson(Map<String, dynamic>.from(item as Map))))
+            : <MyState>[],
+        success: json["success"] == true || json["success"] == 1,
+        status: int.tryParse(json["status"]?.toString() ?? ""),
       );
 
   Map<String, dynamic> toJson() => {
@@ -51,9 +53,9 @@ class MyState {
   String? name;
 
   factory MyState.fromJson(Map<String, dynamic> json) => MyState(
-        id: json["id"],
-        country_id: json["country_id"],
-        name: json["name"],
+        id: int.tryParse(json["id"]?.toString() ?? ""),
+        country_id: int.tryParse(json["country_id"]?.toString() ?? ""),
+        name: json["name"]?.toString(),
       );
 
   Map<String, dynamic> toJson() => {

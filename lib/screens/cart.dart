@@ -14,7 +14,7 @@ import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 class Cart extends StatefulWidget {
-  Cart({Key? key, this.has_bottomnav}) : super(key: key);
+  Cart({Key? key, this.has_bottomnav = false}) : super(key: key);
   bool? has_bottomnav;
 
   @override
@@ -309,7 +309,7 @@ class _CartState extends State<Cart> {
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
           key: _scaffoldKey,
-          drawer: MainDrawer(),
+          drawer: widget.has_bottomnav == true ? MainDrawer() : null,
           backgroundColor: Colors.white,
           appBar: buildAppBar(context),
           body: Stack(
@@ -556,24 +556,17 @@ class _CartState extends State<Cart> {
     return AppBar(
       backgroundColor: Colors.white,
       centerTitle: true,
-      leading: GestureDetector(
-        onTap: () {
-          _scaffoldKey.currentState!.openDrawer();
-        },
-        child: Builder(
-          builder: (context) => Padding(
-            padding:
-                const EdgeInsets.symmetric(vertical: 18.0, horizontal: 0.0),
-            child: Container(
-              child: Image.asset(
-                'assets/hamburger.png',
-                height: 16,
-                color: MyTheme.dark_grey,
-              ),
+      leading: widget.has_bottomnav == true
+          ? IconButton(
+              tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+              icon: Icon(Icons.menu_rounded, color: MyTheme.accent_color),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            )
+          : IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
+              onPressed: () => Navigator.of(context).maybePop(),
             ),
-          ),
-        ),
-      ),
       title: Text(
         AppLocalizations.of(context)!.cart_screen_shopping_cart,
         style: TextStyle(fontSize: 16, color: MyTheme.accent_color),

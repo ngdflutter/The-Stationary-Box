@@ -27,6 +27,7 @@ class _MainState extends State<Main> {
     Home(),
     Filter(
       selected_filter: "brands",
+      isMainTab: true,
     ),
     Cart(has_bottomnav: true),
     Profile()
@@ -44,46 +45,42 @@ class _MainState extends State<Main> {
     required String label,
   }) {
     final isSelected = _currentIndex == index;
-    final color = isSelected
-        ? Colors.white
-        : const Color.fromRGBO(153, 153, 153, 1);
+    final color =
+        isSelected ? Colors.white : const Color.fromRGBO(153, 153, 153, 1);
 
     return Expanded(
       child: InkWell(
         onTap: () => onTapped(index),
         child: Center(
           child: Container(
-                width: 30.w,
-                height: 5.h,
-                margin: EdgeInsets.symmetric(
-                    horizontal: 1.2.w, vertical: 1.h),
-                padding: EdgeInsets.symmetric(horizontal: 2.w),
-                decoration: BoxDecoration(
-                  color: isSelected ? MyTheme.accent_color : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset(asset,
-                        color: color, height: 5.w, width: 5.w),
-                    SizedBox(width: 2.5.w),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 14.sp,
-                          fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
+            width: 30.w,
+            height: 5.h,
+            margin: EdgeInsets.symmetric(horizontal: 1.2.w, vertical: 1.h),
+            padding: EdgeInsets.symmetric(horizontal: 2.w),
+            decoration: BoxDecoration(
+              color: isSelected ? MyTheme.accent_color : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(asset, color: color, height: 5.w, width: 5.w),
+                SizedBox(width: 2.5.w),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 14.sp,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
                     ),
-                  ],
+                  ),
                 ),
+              ],
+            ),
           ),
         ),
       ),

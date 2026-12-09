@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
-import 'package:active_ecommerce_flutter/ui_sections/drawer.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/screens/category_products.dart';
 import 'package:active_ecommerce_flutter/repositories/category_repository.dart';
@@ -20,10 +19,10 @@ class CategoryList extends StatefulWidget {
       this.is_top_category = false})
       : super(key: key);
 
-   int? parent_category_id;
-   String? parent_category_name;
-   bool? is_base_category;
-   bool? is_top_category;
+  int? parent_category_id;
+  String? parent_category_name;
+  bool? is_base_category;
+  bool? is_top_category;
 
   @override
   _CategoryListState createState() => _CategoryListState();
@@ -34,11 +33,10 @@ class _CategoryListState extends State<CategoryList> {
 
   @override
   Widget build(BuildContext context) {
-     return Directionality(
+    return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
           key: _scaffoldKey,
-          drawer: MainDrawer(),
           backgroundColor: const Color(0xfff7f8fc),
           appBar: buildAppBar(context),
           body: Stack(children: [
@@ -70,31 +68,11 @@ class _CategoryListState extends State<CategoryList> {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.white,
       centerTitle: true,
-      leading: widget.is_base_category!
-          ? GestureDetector(
-              onTap: () {
-                _scaffoldKey.currentState!.openDrawer();
-              },
-              child: Builder(
-                builder: (context) => Padding(
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 18.0, horizontal: 0.0),
-                  child: Container(
-                    child: Image.asset(
-                      'assets/hamburger.png',
-                      height: 16,
-                      color: MyTheme.dark_grey,
-                    ),
-                  ),
-                ),
-              ),
-            )
-          : Builder(
-              builder: (context) => IconButton(
-                icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ),
+      leading: IconButton(
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+        icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
       title: Text(
         getAppBarTitle(),
         style: TextStyle(
@@ -109,7 +87,9 @@ class _CategoryListState extends State<CategoryList> {
 
   String getAppBarTitle() {
     String name = widget.parent_category_name! == ""
-        ? (widget.is_top_category! ? AppLocalizations.of(context)!.category_list_screen_top_categories : AppLocalizations.of(context)!.category_list_screen_categories)
+        ? (widget.is_top_category!
+            ? AppLocalizations.of(context)!.category_list_screen_top_categories
+            : AppLocalizations.of(context)!.category_list_screen_categories)
         : widget.parent_category_name!;
 
     return name;
@@ -134,18 +114,18 @@ class _CategoryListState extends State<CategoryList> {
             //snapshot.hasData
             var categoryResponse = snapshot.data;
             return GridView.builder(
-                itemCount: categoryResponse!.categories!.length,
-                padding: EdgeInsets.fromLTRB(3.w, 1.h, 3.w, 3.h),
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 145,
-                  crossAxisSpacing: 2.w,
-                  mainAxisSpacing: 1.2.h,
-                  childAspectRatio: .82,
-                ),
-                physics: NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                itemBuilder: (context, index) =>
-                    buildCategoryItemCard(categoryResponse, index),
+              itemCount: categoryResponse!.categories!.length,
+              padding: EdgeInsets.fromLTRB(3.w, 1.h, 3.w, 3.h),
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 145,
+                crossAxisSpacing: 2.w,
+                mainAxisSpacing: 1.2.h,
+                childAspectRatio: .82,
+              ),
+              physics: NeverScrollableScrollPhysics(),
+              shrinkWrap: true,
+              itemBuilder: (context, index) =>
+                  buildCategoryItemCard(categoryResponse, index),
             );
           } else {
             return SingleChildScrollView(
@@ -186,7 +166,8 @@ class _CategoryListState extends State<CategoryList> {
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
                                     height: 20,
-                                    width: MediaQuery.of(context).size.width * .7,
+                                    width:
+                                        MediaQuery.of(context).size.width * .7,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -201,7 +182,8 @@ class _CategoryListState extends State<CategoryList> {
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
                                     height: 20,
-                                    width: MediaQuery.of(context).size.width * .5,
+                                    width:
+                                        MediaQuery.of(context).size.width * .5,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -224,17 +206,21 @@ class _CategoryListState extends State<CategoryList> {
     return GestureDetector(
       onTap: () {
         if (category.number_of_children > 0) {
-          Navigator.push(context,
-              MaterialPageRoute(builder: (_) => CategoryList(
-                    parent_category_id: category.id,
-                    parent_category_name: category.name,
-                  )));
+          Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => CategoryList(
+                        parent_category_id: category.id,
+                        parent_category_name: category.name,
+                      )));
         } else {
-          Navigator.push(context,
-              MaterialPageRoute(builder: (_) => CategoryProducts(
-                    category_id: category.id,
-                    category_name: category.name,
-                  )));
+          Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => CategoryProducts(
+                        category_id: category.id,
+                        category_name: category.name,
+                      )));
         }
       },
       child: Container(
@@ -307,7 +293,10 @@ class _CategoryListState extends State<CategoryList> {
                       borderRadius:
                           const BorderRadius.all(Radius.circular(8.0))),
                   child: Text(
-                    AppLocalizations.of(context)!.category_list_screen_all_products_of + " " + widget.parent_category_name!,
+                    AppLocalizations.of(context)!
+                            .category_list_screen_all_products_of +
+                        " " +
+                        widget.parent_category_name!,
                     style: TextStyle(
                         color: Colors.white,
                         fontSize: 13,

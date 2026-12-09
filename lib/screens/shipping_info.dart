@@ -11,8 +11,10 @@ import 'package:active_ecommerce_flutter/data_model/city_response.dart';
 import 'package:active_ecommerce_flutter/data_model/country_response.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/screens/address.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class ShippingInfo extends StatefulWidget {
   int? owner_id;
@@ -29,6 +31,7 @@ class _ShippingInfoState extends State<ShippingInfo> {
   int _seleted_shipping_address = 0;
 
   bool _isInitial = true;
+  String? _addressLoadError;
   List<dynamic> _shippingAddressList = [];
   List<City> _cityList = [];
   List<Country> _countryList = [];
@@ -60,30 +63,57 @@ class _ShippingInfoState extends State<ShippingInfo> {
   }
 
   fetchShippingAddressList() async {
-    var addressResponse = await AddressRepository().getAddressList();
-    _shippingAddressList.addAll(addressResponse.addresses!);
-    if (_shippingAddressList.length > 0) {
-      _seleted_shipping_address = _shippingAddressList[0].id;
+    if (!mounted) return;
+    setState(() {
+      _isInitial = true;
+      _addressLoadError = null;
+      _shippingAddressList.clear();
+      _seleted_shipping_address = 0;
+    });
 
-      _shippingAddressList.forEach((address) {
-        if (address.set_default == 1) {
-          _seleted_shipping_address = address.id;
+    try {
+      final addressResponse = await AddressRepository().getAddressList();
+      final addresses = addressResponse.addresses ?? <dynamic>[];
+      if (!mounted) return;
+
+      _shippingAddressList = addresses;
+      if (_shippingAddressList.isNotEmpty) {
+        _seleted_shipping_address = _shippingAddressList.first.id ?? 0;
+        for (final address in _shippingAddressList) {
+          if (address.set_default == 1) {
+            _seleted_shipping_address = address.id ?? 0;
+            break;
+          }
         }
+      }
+      setState(() => _isInitial = false);
+
+      if (_seleted_shipping_address != 0) {
+        await getSetShippingCost();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Shipping address request failed: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() {
+        _isInitial = false;
+        _addressLoadError = 'Unable to load your saved addresses.';
       });
     }
-    _isInitial = false;
-    setState(() {});
-
-    getSetShippingCost();
   }
 
-  getSetShippingCost() async {
-    var shippingCostResponse = await AddressRepository()
-        .getShippingCostResponse(user_id.$, _seleted_shipping_address);
-
-    if (shippingCostResponse.result == true) {
-      _shipping_cost_string = shippingCostResponse.value_string!;
-      setState(() {});
+  Future<void> getSetShippingCost() async {
+    if (_seleted_shipping_address == 0) return;
+    try {
+      final shippingCostResponse = await AddressRepository()
+          .getShippingCostResponse(user_id.$, _seleted_shipping_address);
+      if (!mounted) return;
+      if (shippingCostResponse.result == true) {
+        setState(() {
+          _shipping_cost_string = shippingCostResponse.value_string ?? '. . .';
+        });
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Shipping cost request failed: $error\n$stackTrace');
     }
   }
 
@@ -92,7 +122,7 @@ class _ShippingInfoState extends State<ShippingInfo> {
     _cityList.clear();
     _countryList.clear();
     _shipping_cost_string = ". . .";
-    _shipping_cost_string = ". . .";
+    _addressLoadError = null;
     _isInitial = true;
   }
 
@@ -119,7 +149,7 @@ class _ShippingInfoState extends State<ShippingInfo> {
     getSetShippingCost();
   }
 
-  onPressProceed(context) async {
+  Future<void> onPressProceed(BuildContext context) async {
     if (_seleted_shipping_address == 0) {
       ToastComponent.showDialog(
           AppLocalizations.of(context)!
@@ -130,23 +160,36 @@ class _ShippingInfoState extends State<ShippingInfo> {
       return;
     }
 
-    var addressUpdateInCartResponse = await AddressRepository()
-        .getAddressUpdateInCartResponse(_seleted_shipping_address);
+    try {
+      final addressUpdateInCartResponse = await AddressRepository()
+          .getAddressUpdateInCartResponse(_seleted_shipping_address);
+      if (!mounted) return;
 
-    if (addressUpdateInCartResponse.result == false) {
-      ToastComponent.showDialog(addressUpdateInCartResponse.message!, context,
+      if (addressUpdateInCartResponse.result != true) {
+        ToastComponent.showDialog(
+            addressUpdateInCartResponse.message ?? 'Could not update address.',
+            context,
+            gravity: ToastGravity.CENTER,
+            duration: Toast.LENGTH_LONG);
+        return;
+      }
+
+      ToastComponent.showDialog(
+          addressUpdateInCartResponse.message ?? 'Address updated.', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-      return;
+
+      Navigator.push(context, MaterialPageRoute(builder: (context) {
+        return Checkout();
+      })).then((value) {
+        onPopped(value);
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Address update request failed: $error\n$stackTrace');
+      if (!mounted) return;
+      ToastComponent.showDialog(
+          'Could not continue. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
     }
-
-    ToastComponent.showDialog(addressUpdateInCartResponse.message!, context,
-        gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-
-    Navigator.push(context, MaterialPageRoute(builder: (context) {
-      return Checkout();
-    })).then((value) {
-      onPopped(value);
-    });
   }
 
   @override
@@ -176,38 +219,37 @@ class _ShippingInfoState extends State<ShippingInfo> {
                 SliverList(
                     delegate: SliverChildListDelegate([
                   Padding(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 0),
                     child: buildShippingInfoList(),
                   ),
-                  Container(
-                      height: 40,
-                      child: Center(
-                          child: InkWell(
-                        onTap: () {
-                          Navigator.push(context,
-                              MaterialPageRoute(builder: (context) {
-                            return Address(
-                              from_shipping_info: true,
-                            );
-                          })).then((value) {
-                            onPopped(value);
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Text(
+                  if (is_logged_in.$ == true && !_isInitial)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(4.w, 1.h, 4.w, 3.h),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _openAddressPage,
+                          icon: Icon(Icons.location_on_outlined,
+                              color: MyTheme.accent_color),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: MyTheme.accent_color,
+                            side: BorderSide(
+                                color: MyTheme.accent_color.withOpacity(.28)),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 4.w, vertical: 1.5.h),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14)),
+                          ),
+                          label: Text(
                             AppLocalizations.of(context)!
                                 .shipping_info_screen_go_to_address,
-                            style: TextStyle(
-                                fontSize: 14,
-                                decoration: TextDecoration.underline,
-                                color: MyTheme.accent_color),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 14.sp),
                           ),
                         ),
-                      ))),
-                  SizedBox(
-                    height: 100,
-                  )
+                      ),
+                    ),
+                  SizedBox(height: 3.h),
                 ]))
               ],
             ),
@@ -215,18 +257,27 @@ class _ShippingInfoState extends State<ShippingInfo> {
     );
   }
 
+  void _openAddressPage() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) {
+      return Address(from_shipping_info: true);
+    })).then(onPopped);
+  }
+
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       centerTitle: true,
       leading: Builder(
         builder: (context) => IconButton(
-          icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
+          icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
       title: Text(
-        "${AppLocalizations.of(context)!.shipping_info_screen_shipping_cost} ${_shipping_cost_string}",
+        _shipping_cost_string == '. . .'
+            ? AppLocalizations.of(context)!.shipping_info_screen_shipping_cost
+            : '${AppLocalizations.of(context)!.shipping_info_screen_shipping_cost}  $_shipping_cost_string',
         style: TextStyle(fontSize: 16, color: MyTheme.accent_color),
       ),
       elevation: 0.0,
@@ -243,10 +294,46 @@ class _ShippingInfoState extends State<ShippingInfo> {
             AppLocalizations.of(context)!.common_login_warning,
             style: TextStyle(color: MyTheme.font_grey),
           )));
-    } else if (_isInitial && _shippingAddressList.length == 0) {
+    } else if (_isInitial && _shippingAddressList.isEmpty) {
       return SingleChildScrollView(
           child: ShimmerHelper()
               .buildListShimmer(item_count: 5, item_height: 100.0));
+    } else if (_addressLoadError != null) {
+      return Container(
+        margin: EdgeInsets.only(top: 4.h),
+        padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.h),
+        decoration: BoxDecoration(
+          color: MyTheme.soft_accent_color.withOpacity(.55),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            EmptyState(
+              title: 'Could not load addresses',
+              subtitle: _addressLoadError,
+              icon: Icons.location_off_outlined,
+              compact: true,
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: fetchShippingAddressList,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry loading addresses'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: MyTheme.accent_color,
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.symmetric(vertical: 1.5.h),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     } else if (_shippingAddressList.length > 0) {
       return SingleChildScrollView(
         child: ListView.builder(
@@ -489,34 +576,36 @@ class _ShippingInfoState extends State<ShippingInfo> {
         : Container();
   }
 
-  BottomAppBar buildBottomAppBar(BuildContext context) {
-    return BottomAppBar(
+  Widget buildBottomAppBar(BuildContext context) {
+    return SafeArea(
+      top: false,
       child: Container(
-        color: Colors.transparent,
-        height: 50,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            MaterialButton(
-              minWidth: MediaQuery.of(context).size.width,
-              height: 50,
-              color: MyTheme.accent_color,
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(4.w, 1.2.h, 4.w, 1.2.h),
+        color: MyTheme.soft_accent_color,
+        child: SizedBox(
+          height: (7.h).clamp(48.0, 60.0).toDouble(),
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: MyTheme.accent_color,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: MyTheme.accent_color.withOpacity(.28),
+              disabledForegroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(0.0),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                AppLocalizations.of(context)!
-                    .shipping_info_screen_btn_proceed_to_checkout,
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600),
-              ),
-              onPressed: () {
-                onPressProceed(context);
-              },
-            )
-          ],
+              elevation: 2,
+            ),
+            onPressed: _isInitial || _seleted_shipping_address == 0
+                ? null
+                : () => onPressProceed(context),
+            child: Text(
+              AppLocalizations.of(context)!
+                  .shipping_info_screen_btn_proceed_to_checkout,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w600),
+            ),
+          ),
         ),
       ),
     );

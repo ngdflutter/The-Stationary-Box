@@ -3,6 +3,7 @@ import 'package:active_ecommerce_flutter/screens/checkout.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import 'package:flutter/services.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
@@ -20,6 +21,7 @@ import 'package:active_ecommerce_flutter/screens/map_location.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 
 import '../l10n/app_localizations.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Address extends StatefulWidget {
   Address({Key? key, this.from_shipping_info = false}) : super(key: key);
@@ -37,6 +39,7 @@ class _AddressState extends State<Address> {
   MyState? _selected_state;
 
   bool _isInitial = true;
+  String? _addressLoadError;
   List<dynamic> _shippingAddressList = [];
   List<City> _cityList = [];
   List<Country> _countryList = [];
@@ -80,21 +83,22 @@ class _AddressState extends State<Address> {
 
   fetchShippingAddressList() async {
     print("enter fetchShippingAddressList");
-    var addressResponse = await AddressRepository().getAddressList();
-    _shippingAddressList.addAll(addressResponse.addresses!);
-    print(_shippingAddressList);
+    if (!mounted) return;
     setState(() {
-      _isInitial = false;
+      _isInitial = true;
+      _addressLoadError = null;
+      _shippingAddressList.clear();
+      _default_shipping_address = 0;
     });
-    if (_shippingAddressList.length > 0) {
-      //_default_shipping_address = _shippingAddressList[0].id;
+    try {
+      final addressResponse = await AddressRepository().getAddressList();
+      final addresses = addressResponse.addresses ?? <dynamic>[];
+      if (!mounted) return;
 
-      var count = 0;
-      _shippingAddressList.forEach((address) {
-        //var acity = getCityByPartialName(address.city);
-        //var acountry = getCountryByPartialName(address.country);
+      _shippingAddressList = addresses;
+      for (final address in _shippingAddressList) {
         if (address.set_default == 1) {
-          _default_shipping_address = address.id;
+          _default_shipping_address = address.id ?? 0;
         }
         _addressControllerListForUpdate
             .add(TextEditingController(text: address.address));
@@ -102,8 +106,8 @@ class _AddressState extends State<Address> {
             .add(TextEditingController(text: address.postal_code));
         _phoneControllerListForUpdate
             .add(TextEditingController(text: address.phone));
-        _gstnoControllerListForUpdate.add(TextEditingController(
-            text: address.gst_no == null ? "" : address.gst_no));
+        _gstnoControllerListForUpdate
+            .add(TextEditingController(text: address.gst_no?.toString() ?? ''));
         _countryControllerListForUpdate
             .add(TextEditingController(text: address.country_name));
         _stateControllerListForUpdate
@@ -116,12 +120,16 @@ class _AddressState extends State<Address> {
             .add(MyState(id: address.state_id, name: address.state_name));
         _selected_city_list_for_update
             .add(City(id: address.city_id, name: address.city_name));
+      }
+      setState(() => _isInitial = false);
+    } catch (error, stackTrace) {
+      debugPrint('Address list request failed: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() {
+        _isInitial = false;
+        _addressLoadError = 'Unable to load your saved addresses.';
       });
-
-      //   print("fetchShippingAddressList");
     }
-
-    setState(() {});
   }
 
   reset() {
@@ -130,6 +138,7 @@ class _AddressState extends State<Address> {
     _cityList.clear();
     _countryList.clear();
     _isInitial = true;
+    _addressLoadError = null;
 
     _addressController.clear();
     _postalCodeController.clear();
@@ -410,6 +419,72 @@ class _AddressState extends State<Address> {
     });
   }
 
+  void _onCountryQueryChanged(String query, StateSetter setModalState) {
+    if (_selected_country?.name == query) return;
+    _selected_country = null;
+    _selected_state = null;
+    _selected_city = null;
+    setModalState(() {
+      _stateController.clear();
+      _cityController.clear();
+    });
+  }
+
+  void _onStateQueryChanged(String query, StateSetter setModalState) {
+    if (_selected_state?.name == query) return;
+    _selected_state = null;
+    _selected_city = null;
+    setModalState(() => _cityController.clear());
+  }
+
+  void _onCityQueryChanged(String query) {
+    if (_selected_city?.name != query) _selected_city = null;
+  }
+
+  void _onCountryQueryChangedForUpdate(
+      int index, String query, StateSetter setModalState) {
+    if (_selected_country_list_for_update[index].name == query) return;
+    _selected_country_list_for_update[index] = Country();
+    _selected_state_list_for_update[index] = MyState();
+    _selected_city_list_for_update[index] = City();
+    setModalState(() {
+      _stateControllerListForUpdate[index].clear();
+      _cityControllerListForUpdate[index].clear();
+    });
+  }
+
+  void _onStateQueryChangedForUpdate(
+      int index, String query, StateSetter setModalState) {
+    if (_selected_state_list_for_update[index].name == query) return;
+    _selected_state_list_for_update[index] = MyState();
+    _selected_city_list_for_update[index] = City();
+    setModalState(() => _cityControllerListForUpdate[index].clear());
+  }
+
+  void _onCityQueryChangedForUpdate(int index, String query) {
+    if (_selected_city_list_for_update[index].name != query) {
+      _selected_city_list_for_update[index] = City();
+    }
+  }
+
+  Future<List<MyState>> _loadStatesForCountry(
+      int? countryId, String query) async {
+    if (countryId == null || countryId <= 0) return [];
+    try {
+      final response = await AddressRepository()
+          .getStateListByCountry(country_id: countryId, name: query);
+      return (response.states ?? <MyState>[])
+          .where((state) =>
+              state.id != null &&
+              (state.name?.trim().isNotEmpty ?? false) &&
+              !RegExp(r'^[,.;:\s]+$').hasMatch(state.name!.trim()))
+          .toList();
+    } catch (error, stackTrace) {
+      debugPrint('State list request failed: $error\n$stackTrace');
+      return [];
+    }
+  }
+
   onSelectStateDuringAdd(state, setModalState) {
     if (_selected_state != null && state.id == _selected_state!.id) {
       setModalState(() {
@@ -515,33 +590,31 @@ class _AddressState extends State<Address> {
               SliverList(
                   delegate: SliverChildListDelegate([
                 Padding(
-                  padding: const EdgeInsets.all(16.0),
+                  padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 0),
                   child: buildAddressList(),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: MaterialButton(
-                    minWidth: MediaQuery.of(context).size.width - 16,
-                    height: 60,
-                    color: Color.fromRGBO(252, 252, 252, 1),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8.0),
-                        side:
-                            BorderSide(color: MyTheme.light_grey, width: 1.0)),
-                    child: Icon(
-                      Icons.plus_one,
-                      //FontAwesome.plus,
-                      color: MyTheme.dark_grey,
-                      size: 16,
+                  padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 3.h),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => buildShowAddFormDialog(context),
+                      icon: Icon(Icons.add_location_alt_outlined,
+                          color: MyTheme.accent_color),
+                      label: Text('Add a new address',
+                          style: TextStyle(fontSize: 15.sp)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: MyTheme.accent_color,
+                        side: BorderSide(
+                            color: MyTheme.accent_color.withOpacity(.3)),
+                        padding: EdgeInsets.symmetric(vertical: 1.6.h),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
                     ),
-                    onPressed: () {
-                      buildShowAddFormDialog(context);
-                    },
                   ),
                 ),
-                SizedBox(
-                  height: 100,
-                )
+                SizedBox(height: 2.h),
               ]))
             ],
           ),
@@ -555,11 +628,49 @@ class _AddressState extends State<Address> {
           return StatefulBuilder(builder: (BuildContext context,
               StateSetter setModalState /*You can rename this!*/) {
             return AlertDialog(
-              insetPadding: EdgeInsets.symmetric(horizontal: 10),
-              contentPadding: EdgeInsets.only(
-                  top: 36.0, left: 36.0, right: 36.0, bottom: 2.0),
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22)),
+              insetPadding:
+                  EdgeInsets.symmetric(horizontal: 5.w, vertical: 3.h),
+              titlePadding: EdgeInsets.fromLTRB(5.w, 3.h, 5.w, 1.5.h),
+              title: Row(
+                children: [
+                  Container(
+                    width: 13.w,
+                    height: 13.w,
+                    decoration: BoxDecoration(
+                      color: MyTheme.soft_accent_color,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.add_location_alt_outlined,
+                        color: MyTheme.accent_color, size: 6.w),
+                  ),
+                  SizedBox(width: 3.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Add delivery address',
+                            style: TextStyle(
+                                color: MyTheme.font_grey,
+                                fontSize: 17.sp,
+                                fontWeight: FontWeight.w700)),
+                        SizedBox(height: .4.h),
+                        Text('Enter your location details below',
+                            style: TextStyle(
+                                color: MyTheme.medium_grey,
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w400)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              contentPadding: EdgeInsets.fromLTRB(5.w, 0, 5.w, 1.h),
               content: Container(
-                width: 400,
+                width: 100.w,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -589,18 +700,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding: EdgeInsets.only(
@@ -626,19 +737,23 @@ class _AddressState extends State<Address> {
                               return countryResponse.countries!;
                             },
                             controller: _countryController,
+                            suggestionBackgroundColor: Colors.white,
+                            elevation: 8,
+                            maxListHeight: 28.h,
+                            progressIndicatorBuilder: SizedBox(
+                              width: 4.w,
+                              height: 4.w,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: MyTheme.accent_color,
+                              ),
+                            ),
                             onChanged: (value) {
-                              onSelectCountryDuringAdd(value, setModalState);
+                              _onCountryQueryChanged(value, setModalState);
                             },
-                            suggestionBuilder: (country) {
-                              print("COUNTRY" + country.toString());
-                              return ListTile(
-                                dense: true,
-                                title: Text(
-                                  country.name!,
-                                  style: TextStyle(color: MyTheme.font_grey),
-                                ),
-                              );
-                            },
+                            suggestionBuilder: (country) =>
+                                _buildAddressSuggestion(
+                                    country.name ?? '', Icons.public_rounded),
                             decoration: InputDecoration(
                               hintText: AppLocalizations.of(context)!
                                   .address_screen_enter_country,
@@ -647,16 +762,18 @@ class _AddressState extends State<Address> {
                                   color: MyTheme.textfield_grey),
                               enabledBorder: OutlineInputBorder(
                                 borderSide: BorderSide(
-                                    color: MyTheme.textfield_grey, width: 0.5),
+                                    color:
+                                        MyTheme.accent_color.withOpacity(.25),
+                                    width: 1),
                                 borderRadius: const BorderRadius.all(
-                                  const Radius.circular(8.0),
+                                  const Radius.circular(12.0),
                                 ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderSide: BorderSide(
-                                    color: MyTheme.textfield_grey, width: 1.0),
+                                    color: MyTheme.accent_color, width: 1.2),
                                 borderRadius: const BorderRadius.all(
-                                  const Radius.circular(8.0),
+                                  const Radius.circular(12.0),
                                 ),
                               ),
                             ),
@@ -705,18 +822,16 @@ class _AddressState extends State<Address> {
                                         color: MyTheme.textfield_grey),
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 0.5),
+                                          color: MyTheme.accent_color.withOpacity(.25), width: 1),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 1.0),
+                                          color: MyTheme.accent_color, width: 1.2),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     contentPadding:
@@ -739,28 +854,24 @@ class _AddressState extends State<Address> {
                           height: 50,
                           child: AsyncAutocomplete(
                             asyncSuggestions: (name) async {
-                              if (_selected_country == null) {
-                                var stateResponse = await AddressRepository()
-                                    .getStateListByCountry(); // blank response
-                                return stateResponse.states!;
-                              }
-                              var stateResponse = await AddressRepository()
-                                  .getStateListByCountry(
-                                      country_id: _selected_country!.id,
-                                      name: name);
-                              return stateResponse.states!;
+                              return _loadStatesForCountry(
+                                  _selected_country?.id, name);
                             },
                             controller: _stateController,
-                            suggestionBuilder: (state) {
-                              //print(suggestion.toString());
-                              return ListTile(
-                                dense: true,
-                                title: Text(
-                                  state.name!,
-                                  style: TextStyle(color: MyTheme.font_grey),
-                                ),
-                              );
-                            },
+                            suggestionBackgroundColor: Colors.white,
+                            elevation: 8,
+                            maxListHeight: 28.h,
+                            progressIndicatorBuilder: SizedBox(
+                              width: 4.w,
+                              height: 4.w,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: MyTheme.accent_color,
+                              ),
+                            ),
+                            suggestionBuilder: (state) =>
+                                _buildAddressSuggestion(
+                                    state.name ?? '', Icons.map_outlined),
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
                                     .address_screen_enter_state,
@@ -769,26 +880,24 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
                                     EdgeInsets.symmetric(horizontal: 8.0)),
                             onChanged: (value) {
-                              setState(() {
-                                onSelectStateDuringAdd(value, setModalState);
-                              });
+                              _onStateQueryChanged(value, setModalState);
                             },
                             onTapItem: (MyState value) {
                               setState(() {
@@ -835,18 +944,16 @@ class _AddressState extends State<Address> {
                                         color: MyTheme.textfield_grey),
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 0.5),
+                                          color: MyTheme.accent_color.withOpacity(.25), width: 1),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 1.0),
+                                          color: MyTheme.accent_color, width: 1.2),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     contentPadding:
@@ -876,24 +983,28 @@ class _AddressState extends State<Address> {
                               }
                               var cityResponse = await AddressRepository()
                                   .getCityListByState(
-                                      state_id: _selected_state!.id,
+                                      state_id: _selected_state!.id ?? 0,
                                       name: name);
                               return cityResponse.cities!;
                             },
                             controller: _cityController,
+                            suggestionBackgroundColor: Colors.white,
+                            elevation: 8,
+                            maxListHeight: 28.h,
+                            progressIndicatorBuilder: SizedBox(
+                              width: 4.w,
+                              height: 4.w,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: MyTheme.accent_color,
+                              ),
+                            ),
                             onChanged: (value) {
-                              onSelectCityDuringAdd(value, setModalState);
+                              _onCityQueryChanged(value);
                             },
-                            suggestionBuilder: (city) {
-                              //print(suggestion.toString());
-                              return ListTile(
-                                dense: true,
-                                title: Text(
-                                  city.name!,
-                                  style: TextStyle(color: MyTheme.font_grey),
-                                ),
-                              );
-                            },
+                            suggestionBuilder: (city) =>
+                                _buildAddressSuggestion(
+                                    city.name ?? '', Icons.location_city),
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
                                     .address_screen_enter_city,
@@ -902,18 +1013,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
@@ -948,18 +1059,16 @@ class _AddressState extends State<Address> {
                                         color: MyTheme.textfield_grey),
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 0.5),
+                                          color: MyTheme.accent_color.withOpacity(.25), width: 1),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 1.0),
+                                          color: MyTheme.accent_color, width: 1.2),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     contentPadding:
@@ -1007,18 +1116,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
@@ -1052,18 +1161,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
@@ -1094,18 +1203,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
@@ -1117,62 +1226,86 @@ class _AddressState extends State<Address> {
                   ),
                 ),
               ),
+              actionsPadding: EdgeInsets.fromLTRB(5.w, .5.h, 5.w, 2.5.h),
               actions: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: MaterialButton(
-                        minWidth: 75,
-                        height: 30,
-                        color: Color.fromRGBO(253, 253, 253, 1),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8.0),
-                            side: BorderSide(
-                                color: MyTheme.light_grey, width: 1.0)),
-                        child: Text(
-                          "CLOSE",
-                          style: TextStyle(
-                            color: MyTheme.font_grey,
-                          ),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            Navigator.of(context, rootNavigator: true).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: MyTheme.accent_color,
+                          side: BorderSide(
+                              color: MyTheme.accent_color.withOpacity(.25)),
+                          minimumSize: Size.fromHeight(6.h),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
-                        onPressed: () {
-                          Navigator.of(context, rootNavigator: true).pop();
-                        },
+                        child: Text(AppLocalizations.of(context)!
+                            .common_close_in_all_capital),
                       ),
                     ),
-                    SizedBox(
-                      width: 1,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 28.0),
-                      child: MaterialButton(
-                        minWidth: 75,
-                        height: 30,
-                        color: MyTheme.accent_color,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8.0),
-                            side: BorderSide(
-                                color: MyTheme.light_grey, width: 1.0)),
-                        child: Text(
-                          "ADD",
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600),
+                    SizedBox(width: 3.w),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () => onAddressAdd(context),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: MyTheme.accent_color,
+                          foregroundColor: Colors.white,
+                          minimumSize: Size.fromHeight(6.h),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          elevation: 1,
                         ),
-                        onPressed: () {
-                          onAddressAdd(context);
-                        },
+                        icon: const Icon(Icons.add_location_alt_outlined),
+                        label: Text(
+                            AppLocalizations.of(context)!.common_add_ucfirst),
                       ),
-                    )
+                    ),
                   ],
-                )
+                ),
               ],
             );
           });
         });
+  }
+
+  Widget _buildAddressSuggestion(String label, IconData icon) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: .35.h),
+      child: SizedBox(
+        height: 6.5.h,
+        child: Row(
+          children: [
+            Container(
+              width: 10.w,
+              height: 10.w,
+              decoration: BoxDecoration(
+                color: MyTheme.soft_accent_color,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: MyTheme.accent_color, size: 5.w),
+            ),
+            SizedBox(width: 3.w),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: MyTheme.font_grey,
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded,
+                color: MyTheme.medium_grey, size: 3.5.w),
+          ],
+        ),
+      ),
+    );
   }
 
   Future buildShowUpdateFormDialog(BuildContext context, index) {
@@ -1216,18 +1349,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding: EdgeInsets.only(
@@ -1252,16 +1385,20 @@ class _AddressState extends State<Address> {
                                   .getCountryList(name: name);
                               return countryResponse.countries!;
                             },
-                            suggestionBuilder: (country) {
-                              //print(suggestion.toString());
-                              return ListTile(
-                                dense: true,
-                                title: Text(
-                                  country.name!,
-                                  style: TextStyle(color: MyTheme.font_grey),
-                                ),
-                              );
-                            },
+                            suggestionBackgroundColor: Colors.white,
+                            elevation: 8,
+                            maxListHeight: 28.h,
+                            progressIndicatorBuilder: SizedBox(
+                              width: 4.w,
+                              height: 4.w,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: MyTheme.accent_color,
+                              ),
+                            ),
+                            suggestionBuilder: (country) =>
+                                _buildAddressSuggestion(
+                                    country.name ?? '', Icons.public_rounded),
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
                                     .address_screen_enter_country,
@@ -1270,24 +1407,24 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
                                     EdgeInsets.symmetric(horizontal: 8.0)),
                             onChanged: (value) {
-                              onSelectCountryDuringUpdate(
+                              _onCountryQueryChangedForUpdate(
                                   index, value, setModalState);
                             },
                             controller: _countryControllerListForUpdate[index],
@@ -1334,18 +1471,16 @@ class _AddressState extends State<Address> {
                                         color: MyTheme.textfield_grey),
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 0.5),
+                                          color: MyTheme.accent_color.withOpacity(.25), width: 1),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 1.0),
+                                          color: MyTheme.accent_color, width: 1.2),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     contentPadding:
@@ -1368,31 +1503,24 @@ class _AddressState extends State<Address> {
                           height: 50,
                           child: AsyncAutocomplete(
                             asyncSuggestions: (name) async {
-                              if (_selected_country_list_for_update[index] ==
-                                  null) {
-                                var stateResponse = await AddressRepository()
-                                    .getStateListByCountry(); // blank response
-                                return stateResponse.states!;
-                              }
-                              var stateResponse = await AddressRepository()
-                                  .getStateListByCountry(
-                                      country_id:
-                                          _selected_country_list_for_update[
-                                                  index]
-                                              .id,
-                                      name: name);
-                              return stateResponse.states!;
+                              return _loadStatesForCountry(
+                                  _selected_country_list_for_update[index].id,
+                                  name);
                             },
-                            suggestionBuilder: (state) {
-                              //print(suggestion.toString());
-                              return ListTile(
-                                dense: true,
-                                title: Text(
-                                  state.name!,
-                                  style: TextStyle(color: MyTheme.font_grey),
-                                ),
-                              );
-                            },
+                            suggestionBackgroundColor: Colors.white,
+                            elevation: 8,
+                            maxListHeight: 28.h,
+                            progressIndicatorBuilder: SizedBox(
+                              width: 4.w,
+                              height: 4.w,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: MyTheme.accent_color,
+                              ),
+                            ),
+                            suggestionBuilder: (state) =>
+                                _buildAddressSuggestion(
+                                    state.name ?? '', Icons.map_outlined),
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
                                     .address_screen_enter_state,
@@ -1401,25 +1529,25 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
                                     EdgeInsets.symmetric(horizontal: 8.0)),
                             controller: _stateControllerListForUpdate[index],
                             onChanged: (value) {
-                              onSelectStateDuringUpdate(
+                              _onStateQueryChangedForUpdate(
                                   index, value, setModalState);
                             },
                             onTapItem: (MyState value) {
@@ -1467,18 +1595,16 @@ class _AddressState extends State<Address> {
                                         color: MyTheme.textfield_grey),
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 0.5),
+                                          color: MyTheme.accent_color.withOpacity(.25), width: 1),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 1.0),
+                                          color: MyTheme.accent_color, width: 1.2),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     contentPadding:
@@ -1511,20 +1637,25 @@ class _AddressState extends State<Address> {
                                   .getCityListByState(
                                       state_id:
                                           _selected_state_list_for_update[index]
-                                              .id,
+                                                  .id ??
+                                              0,
                                       name: name);
                               return cityResponse.cities!;
                             },
-                            suggestionBuilder: (city) {
-                              //print(suggestion.toString());
-                              return ListTile(
-                                dense: true,
-                                title: Text(
-                                  city.name!,
-                                  style: TextStyle(color: MyTheme.font_grey),
-                                ),
-                              );
-                            },
+                            suggestionBackgroundColor: Colors.white,
+                            elevation: 8,
+                            maxListHeight: 28.h,
+                            progressIndicatorBuilder: SizedBox(
+                              width: 4.w,
+                              height: 4.w,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: MyTheme.accent_color,
+                              ),
+                            ),
+                            suggestionBuilder: (city) =>
+                                _buildAddressSuggestion(
+                                    city.name ?? '', Icons.location_city),
                             controller: _cityControllerListForUpdate[index],
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
@@ -1534,25 +1665,24 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
                                     EdgeInsets.symmetric(horizontal: 8.0)),
                             onChanged: (value) {
-                              onSelectCityDuringUpdate(
-                                  index, value, setModalState);
+                              _onCityQueryChangedForUpdate(index, value);
                             },
                             onTapItem: (City value) {
                               onSelectCityDuringUpdate(
@@ -1596,18 +1726,16 @@ class _AddressState extends State<Address> {
                                         color: MyTheme.textfield_grey),
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 0.5),
+                                          color: MyTheme.accent_color.withOpacity(.25), width: 1),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: MyTheme.textfield_grey,
-                                          width: 1.0),
+                                          color: MyTheme.accent_color, width: 1.2),
                                       borderRadius: const BorderRadius.all(
-                                        const Radius.circular(8.0),
+                                        const Radius.circular(12.0),
                                       ),
                                     ),
                                     contentPadding:
@@ -1641,18 +1769,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
@@ -1682,18 +1810,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
@@ -1723,18 +1851,18 @@ class _AddressState extends State<Address> {
                                     color: MyTheme.textfield_grey),
                                 enabledBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 0.5),
+                                      color:
+                                          MyTheme.accent_color.withOpacity(.25),
+                                      width: 1),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
-                                      color: MyTheme.textfield_grey,
-                                      width: 1.0),
+                                      color: MyTheme.accent_color, width: 1.2),
                                   borderRadius: const BorderRadius.all(
-                                    const Radius.circular(8.0),
+                                    const Radius.circular(12.0),
                                   ),
                                 ),
                                 contentPadding:
@@ -1810,10 +1938,11 @@ class _AddressState extends State<Address> {
   AppBar buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
       centerTitle: true,
       leading: Builder(
         builder: (context) => IconButton(
-          icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
+          icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -1836,7 +1965,7 @@ class _AddressState extends State<Address> {
 
   buildAddressList() {
     // print("is Initial: ${_isInitial}");
-    if (is_logged_in == false) {
+    if (is_logged_in.$ == false) {
       return Container(
           height: 100,
           child: Center(
@@ -1844,10 +1973,46 @@ class _AddressState extends State<Address> {
             AppLocalizations.of(context)!.common_login_warning,
             style: TextStyle(color: MyTheme.font_grey),
           )));
-    } else if (_isInitial && _shippingAddressList.length == 0) {
+    } else if (_isInitial && _shippingAddressList.isEmpty) {
       return SingleChildScrollView(
           child: ShimmerHelper()
               .buildListShimmer(item_count: 5, item_height: 100.0));
+    } else if (_addressLoadError != null) {
+      return Container(
+        margin: EdgeInsets.only(top: 4.h),
+        padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.h),
+        decoration: BoxDecoration(
+          color: MyTheme.soft_accent_color.withOpacity(.55),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: MyTheme.accent_color.withOpacity(.12)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            EmptyState(
+              title: 'Could not load addresses',
+              subtitle: _addressLoadError,
+              icon: Icons.location_off_outlined,
+              compact: true,
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: fetchShippingAddressList,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry loading addresses'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: MyTheme.accent_color,
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.symmetric(vertical: 1.5.h),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     } else if (_shippingAddressList.length > 0) {
       return SingleChildScrollView(
         child: ListView.builder(
@@ -1864,13 +2029,15 @@ class _AddressState extends State<Address> {
         ),
       );
     } else if (!_isInitial && _shippingAddressList.length == 0) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.common_no_address_added,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
+      return Padding(
+        padding: EdgeInsets.only(top: 5.h),
+        child: EmptyState(
+          title: AppLocalizations.of(context)!.common_no_address_added,
+          subtitle: 'Add a delivery address to continue with your order.',
+          icon: Icons.location_on_outlined,
+          compact: true,
+        ),
+      );
     }
   }
 
@@ -2194,36 +2361,33 @@ class _AddressState extends State<Address> {
     );
   }
 
-  buildBottomAppBar(BuildContext context) {
-    return Visibility(
-      visible: widget.from_shipping_info,
-      child: BottomAppBar(
-        child: Container(
-          color: Colors.transparent,
-          height: 50,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              MaterialButton(
-                minWidth: MediaQuery.of(context).size.width,
-                height: 50,
-                color: MyTheme.accent_color,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(0.0),
-                ),
-                child: Text(
-                  AppLocalizations.of(context)!
-                      .address_screen_back_to_shipping_info,
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600),
-                ),
-                onPressed: () {
-                  return Navigator.of(context).pop();
-                },
-              )
-            ],
+  Widget buildBottomAppBar(BuildContext context) {
+    if (!widget.from_shipping_info) return const SizedBox.shrink();
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(4.w, 1.2.h, 4.w, 1.2.h),
+        color: MyTheme.soft_accent_color,
+        child: SizedBox(
+          height: (7.h).clamp(48.0, 60.0).toDouble(),
+          child: ElevatedButton.icon(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+            label: Text(
+              AppLocalizations.of(context)!
+                  .address_screen_back_to_shipping_info,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w600),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: MyTheme.accent_color,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              elevation: 2,
+            ),
           ),
         ),
       ),
