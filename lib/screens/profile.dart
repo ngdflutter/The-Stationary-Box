@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/ui_sections/drawer.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
-import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:active_ecommerce_flutter/screens/wallet.dart';
 import 'package:active_ecommerce_flutter/screens/profile_edit.dart';
 import 'package:active_ecommerce_flutter/screens/address.dart';
 import 'package:active_ecommerce_flutter/screens/order_list.dart';
@@ -17,6 +15,7 @@ import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/addon_config.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Profile extends StatefulWidget {
   Profile({Key? key, this.show_back_button = false}) : super(key: key);
@@ -130,7 +129,7 @@ class _ProfileState extends State<Profile> {
       child: Scaffold(
         key: _scaffoldKey,
         drawer: widget.show_back_button == true ? null : MainDrawer(),
-        backgroundColor: Colors.white,
+        backgroundColor: MyTheme.soft_accent_color,
         appBar: buildAppBar(context),
         body: buildBody(context),
       ),
@@ -154,7 +153,7 @@ class _ProfileState extends State<Profile> {
               height: 50,
               width: MediaQuery.of(context).size.width - 40,
               decoration: BoxDecoration(
-                  color: Colors.red,
+                  color: MyTheme.accent_color,
                   borderRadius: BorderRadius.circular(15),
                   boxShadow: [
                     BoxShadow(
@@ -192,7 +191,7 @@ class _ProfileState extends State<Profile> {
               height: 50,
               width: MediaQuery.of(context).size.width - 40,
               decoration: BoxDecoration(
-                  color: Colors.red,
+                  color: MyTheme.accent_color,
                   borderRadius: BorderRadius.circular(15),
                   boxShadow: [
                     BoxShadow(
@@ -236,22 +235,18 @@ class _ProfileState extends State<Profile> {
               delegate: SliverChildListDelegate([
                 buildTopSection(),
                 buildCountersRow(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Divider(
-                    height: 24,
-                  ),
-                ),
+                const SizedBox(height: 12),
                 buildHorizontalMenu(),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: Divider(
-                    height: 24,
+                    height: 28,
+                    color: MyTheme.accent_color.withOpacity(.12),
                   ),
                 ),
-                buildVerticalMenu()
+                buildVerticalMenu(),
               ]),
-            )
+            ),
           ],
         ),
       );
@@ -271,17 +266,17 @@ class _ProfileState extends State<Profile> {
           child: Column(
             children: [
               Container(
-                  height: 40,
-                  width: 40,
+                  height: 48,
+                  width: 48,
                   decoration: BoxDecoration(
-                    color: MyTheme.light_grey,
+                    color: MyTheme.soft_accent_color,
                     shape: BoxShape.circle,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: Icon(
                       Icons.assignment_outlined,
-                      color: Colors.green,
+                      color: MyTheme.accent_color,
                     ),
                   )),
               Padding(
@@ -290,7 +285,9 @@ class _ProfileState extends State<Profile> {
                   AppLocalizations.of(context)!.profile_screen_orders,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: MyTheme.font_grey, fontWeight: FontWeight.w300),
+                      color: MyTheme.font_grey,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w500),
                 ),
               )
             ],
@@ -307,17 +304,17 @@ class _ProfileState extends State<Profile> {
           child: Column(
             children: [
               Container(
-                  height: 40,
-                  width: 40,
+                  height: 48,
+                  width: 48,
                   decoration: BoxDecoration(
-                    color: MyTheme.light_grey,
+                    color: MyTheme.soft_accent_color,
                     shape: BoxShape.circle,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: Icon(
                       Icons.person,
-                      color: Colors.blueAccent,
+                      color: MyTheme.accent_color,
                     ),
                   )),
               Padding(
@@ -326,7 +323,9 @@ class _ProfileState extends State<Profile> {
                   AppLocalizations.of(context)!.profile_screen_profile,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: MyTheme.font_grey, fontWeight: FontWeight.w300),
+                      color: MyTheme.font_grey,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w500),
                 ),
               )
             ],
@@ -341,17 +340,17 @@ class _ProfileState extends State<Profile> {
           child: Column(
             children: [
               Container(
-                  height: 40,
-                  width: 40,
+                  height: 48,
+                  width: 48,
                   decoration: BoxDecoration(
-                    color: MyTheme.light_grey,
+                    color: MyTheme.soft_accent_color,
                     shape: BoxShape.circle,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: Icon(
                       Icons.location_on,
-                      color: Colors.amber,
+                      color: MyTheme.accent_color,
                     ),
                   )),
               Padding(
@@ -360,7 +359,9 @@ class _ProfileState extends State<Profile> {
                   AppLocalizations.of(context)!.profile_screen_address,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: MyTheme.font_grey, fontWeight: FontWeight.w300),
+                      color: MyTheme.font_grey,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w500),
                 ),
               )
             ],
@@ -402,9 +403,16 @@ class _ProfileState extends State<Profile> {
   }
 
   buildVerticalMenu() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.08)),
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
           InkWell(
@@ -423,14 +431,14 @@ class _ProfileState extends State<Profile> {
                         height: 40,
                         width: 40,
                         decoration: BoxDecoration(
-                          color: Colors.amber,
+                          color: MyTheme.soft_accent_color,
                           shape: BoxShape.circle,
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(8.0),
                           child: Icon(
                             Icons.notifications_outlined,
-                            color: Colors.white,
+                            color: MyTheme.accent_color,
                           ),
                         )),
                     Padding(
@@ -454,22 +462,20 @@ class _ProfileState extends State<Profile> {
                 return OrderList();
               }));
             },
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 16.0),
-              child: Row(
-                children: [
+            child: Row(
+              children: [
                   Container(
                       height: 40,
                       width: 40,
                       decoration: BoxDecoration(
-                        color: Colors.green,
+                        color: MyTheme.soft_accent_color,
                         shape: BoxShape.circle,
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(8.0),
                         child: Icon(
                           Icons.credit_card_rounded,
-                          color: Colors.white,
+                          color: MyTheme.accent_color,
                         ),
                       )),
                   Padding(
@@ -478,11 +484,16 @@ class _ProfileState extends State<Profile> {
                       AppLocalizations.of(context)!
                           .profile_screen_purchase_history,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: MyTheme.font_grey, fontSize: 14),
+                      style: TextStyle(
+                          color: MyTheme.font_grey,
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w500),
                     ),
-                  )
-                ],
-              ),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.chevron_right_rounded,
+                      color: MyTheme.medium_grey),
+              ],
             ),
           ),
           AddonConfig.club_point_addon_installed
@@ -501,14 +512,14 @@ class _ProfileState extends State<Profile> {
                             height: 40,
                             width: 40,
                             decoration: BoxDecoration(
-                              color: Colors.orange,
+                              color: MyTheme.soft_accent_color,
                               shape: BoxShape.circle,
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: Icon(
                                 Icons.monetization_on_outlined,
-                                color: Colors.white,
+                                color: MyTheme.accent_color,
                               ),
                             )),
                         Padding(
@@ -542,14 +553,14 @@ class _ProfileState extends State<Profile> {
                             height: 40,
                             width: 40,
                             decoration: BoxDecoration(
-                              color: Colors.pinkAccent,
+                              color: MyTheme.soft_accent_color,
                               shape: BoxShape.circle,
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: Icon(
                                 Icons.double_arrow,
-                                color: Colors.white,
+                                color: MyTheme.accent_color,
                               ),
                             )),
                         Padding(
@@ -572,159 +583,123 @@ class _ProfileState extends State<Profile> {
     );
   }
 
-  buildCountersRow() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Text(
-                _cartCounterString,
-                style: TextStyle(
-                    fontSize: 16,
-                    color: MyTheme.font_grey,
-                    fontWeight: FontWeight.w600),
-              ),
-            ),
-            Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  AppLocalizations.of(context)!.profile_screen_in_your_cart,
-                  style: TextStyle(
-                    color: MyTheme.medium_grey,
+  Widget buildCountersRow() {
+    final counters = [
+      (_cartCounterString,
+          AppLocalizations.of(context)!.profile_screen_in_your_cart),
+      (_wishlistCounterString,
+          AppLocalizations.of(context)!.profile_screen_in_wishlist),
+      (_orderCounterString,
+          AppLocalizations.of(context)!.profile_screen_in_ordered),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.08)),
+      ),
+      child: Row(
+        children: counters
+            .map((counter) => Expanded(
+                  child: Column(
+                    children: [
+                      Text(counter.$1,
+                          style: TextStyle(
+                              fontSize: 19,
+                              color: MyTheme.accent_color,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 5),
+                      Text(counter.$2,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: MyTheme.medium_grey, fontSize: 13.sp)),
+                    ],
                   ),
-                )),
-          ],
-        ),
-        Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Text(
-                _wishlistCounterString,
-                style: TextStyle(
-                    fontSize: 16,
-                    color: MyTheme.font_grey,
-                    fontWeight: FontWeight.w600),
-              ),
-            ),
-            Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  AppLocalizations.of(context)!.profile_screen_in_wishlist,
-                  style: TextStyle(
-                    color: MyTheme.medium_grey,
-                  ),
-                )),
-          ],
-        ),
-        Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Text(
-                _orderCounterString,
-                style: TextStyle(
-                    fontSize: 16,
-                    color: MyTheme.font_grey,
-                    fontWeight: FontWeight.w600),
-              ),
-            ),
-            Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  AppLocalizations.of(context)!.profile_screen_in_ordered,
-                  style: TextStyle(
-                    color: MyTheme.medium_grey,
-                  ),
-                )),
-          ],
-        )
-      ],
+                ))
+            .toList(),
+      ),
     );
   }
 
-  buildTopSection() {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
-          child: Container(
-            width: 120,
-            height: 120,
+  String _userInitials() {
+    final name = user_name.$.trim();
+    if (name.isEmpty) return 'U';
+    final parts = name.split(RegExp(r'\s+'));
+    String firstRune(String value) => String.fromCharCode(value.runes.first);
+    if (parts.length == 1) {
+      final runes = parts.first.runes.take(2).toList();
+      return String.fromCharCodes(runes).toUpperCase();
+    }
+    return '${firstRune(parts.first)}${firstRune(parts.last)}'.toUpperCase();
+  }
+
+  Widget buildTopSection() {
+    final name = user_name.$.trim().isEmpty ? 'Welcome' : user_name.$.trim();
+    final contact = user_email.$.trim().isNotEmpty
+        ? user_email.$.trim()
+        : user_phone.$.trim();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.08)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 76,
+            height: 76,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(
-                  color: Color.fromRGBO(112, 112, 112, .3), width: 2),
-              //shape: BoxShape.rectangle,
+              color: MyTheme.accent_color,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: MyTheme.accent_color.withOpacity(.18),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            child: ClipRRect(
-                clipBehavior: Clip.hardEdge,
-                borderRadius: BorderRadius.all(Radius.circular(100.0)),
-                child: FadeInImage.assetNetwork(
-                  placeholder: 'assets/placeholder.png',
-                  image: AppConfig.BASE_PATH + "${avatar_original.$}",
-                  fit: BoxFit.fill,
-                )),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8.0),
-          child: Text(
-            "${user_name.$}",
-            style: TextStyle(
-                fontSize: 14,
-                color: MyTheme.font_grey,
-                fontWeight: FontWeight.w600),
-          ),
-        ),
-        Padding(
-            padding: const EdgeInsets.only(top: 4.0),
-            child: user_name.$ != "" && user_name.$ != null
-                ? Text(
-                    "${user_name.$}",
-                    style: TextStyle(
-                      color: MyTheme.medium_grey,
-                    ),
-                  )
-                : Text(
-                    "${user_phone.$}",
-                    style: TextStyle(
-                      color: MyTheme.medium_grey,
-                    ),
-                  )),
-        Padding(
-          padding: const EdgeInsets.only(top: 16.0),
-          child: Container(
-            height: 24,
-            child: MaterialButton(
-              color: Colors.green,
-              // 	rgb(50,205,50)
-              shape: RoundedRectangleBorder(
-                  borderRadius: const BorderRadius.only(
-                topLeft: const Radius.circular(16.0),
-                bottomLeft: const Radius.circular(16.0),
-                topRight: const Radius.circular(16.0),
-                bottomRight: const Radius.circular(16.0),
-              )),
-              child: Text(
-                AppLocalizations.of(context)!.profile_screen_check_balance,
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600),
+            alignment: Alignment.center,
+            child: Text(
+              _userInitials(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 27,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
               ),
-              onPressed: () {
-                Navigator.push(context, MaterialPageRoute(builder: (context) {
-                  return Wallet();
-                }));
-              },
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: MyTheme.font_grey,
+                        fontSize: 19.sp,
+                        fontWeight: FontWeight.w700)),
+                if (contact.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(contact,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: MyTheme.medium_grey, fontSize: 14.sp)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

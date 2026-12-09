@@ -39,6 +39,7 @@ class _AddressState extends State<Address> {
   MyState? _selected_state;
 
   bool _isInitial = true;
+  bool _isAddingAddress = false;
   String? _addressLoadError;
   List<dynamic> _shippingAddressList = [];
   List<City> _cityList = [];
@@ -208,41 +209,93 @@ class _AddressState extends State<Address> {
     showDialog(
         context: context,
         builder: (_) => AlertDialog(
-              contentPadding: EdgeInsets.only(
-                  top: 16.0, left: 2.0, right: 2.0, bottom: 2.0),
-              content: Padding(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          insetPadding: EdgeInsets.symmetric(horizontal: 6.w),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: MyTheme.accent_color.withOpacity(.1)),
+          ),
+          titlePadding: EdgeInsets.fromLTRB(5.w, 2.5.h, 5.w, 0),
+          contentPadding: EdgeInsets.fromLTRB(5.w, 1.8.h, 5.w, 1.h),
+          actionsPadding: EdgeInsets.fromLTRB(5.w, .5.h, 5.w, 2.5.h),
+          title: Row(
+            children: [
+              Container(
+                width: 12.w,
+                height: 12.w,
+                decoration: BoxDecoration(
+                  color: const Color(0xffffeeee),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Icon(Icons.delete_outline_rounded,
+                    color: Color(0xffd64545)),
+              ),
+              SizedBox(width: 3.w),
+              Expanded(
                 child: Text(
-                  AppLocalizations.of(context)!
-                      .address_screen_address_remove_warning,
-                  maxLines: 3,
-                  style: TextStyle(color: MyTheme.font_grey, fontSize: 14),
+                  'Remove address?',
+                  style: TextStyle(
+                    color: MyTheme.font_grey,
+                    fontSize: 17.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              actions: [
-                MaterialButton(
-                  child: Text(
-                    AppLocalizations.of(context)!.common_cancel_ucfirst,
-                    style: TextStyle(color: MyTheme.medium_grey),
+            ],
+          ),
+          content: Text(
+            AppLocalizations.of(context)!
+                .address_screen_address_remove_warning,
+            style: TextStyle(
+              color: MyTheme.medium_grey,
+              fontSize: 14.5.sp,
+              height: 1.35,
+            ),
+          ),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        Navigator.of(context, rootNavigator: true).pop(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: MyTheme.accent_color,
+                      side: BorderSide(
+                          color: MyTheme.accent_color.withOpacity(.25)),
+                      padding: EdgeInsets.symmetric(vertical: 1.5.h),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13)),
+                    ),
+                    child: Text(AppLocalizations.of(context)!
+                        .common_cancel_ucfirst),
                   ),
-                  onPressed: () {
-                    Navigator.of(context, rootNavigator: true).pop();
-                  },
                 ),
-                MaterialButton(
-                  color: MyTheme.soft_accent_color,
-                  child: Text(
-                    AppLocalizations.of(context)!.common_confirm_ucfirst,
-                    style: TextStyle(color: MyTheme.dark_grey),
+                SizedBox(width: 3.w),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context, rootNavigator: true).pop();
+                      confirmDelete(id);
+                    },
+                    icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                    label: Text(AppLocalizations.of(context)!
+                        .common_confirm_ucfirst),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xffd64545),
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.symmetric(vertical: 1.5.h),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13)),
+                      elevation: 0,
+                    ),
                   ),
-                  onPressed: () {
-                    Navigator.of(context, rootNavigator: true).pop();
-                    confirmDelete(id);
-                  },
                 ),
               ],
-            ));
+            ),
+          ],
+        ));
   }
 
   confirmDelete(id) async {
@@ -261,7 +314,9 @@ class _AddressState extends State<Address> {
     afterDeletingAnAddress();
   }
 
-  onAddressAdd(context) async {
+  onAddressAdd(BuildContext context, StateSetter setModalState) async {
+    if (_isAddingAddress) return;
+
     var address = _addressController.text.toString();
     var postal_code = _postalCodeController.text.toString();
     var phone = _phoneController.text.toString();
@@ -318,27 +373,40 @@ class _AddressState extends State<Address> {
       }
     }
 
-    var addressAddResponse = await AddressRepository().getAddressAddResponse(
-      address: address,
-      country_id: _selected_country!.id,
-      state_id: _selected_state!.id,
-      city_id: _selected_city!.id,
-      postal_code: postal_code,
-      phone: phone,
-      gst_no: gst_no,
-    );
+    setModalState(() => _isAddingAddress = true);
+    try {
+      var addressAddResponse =
+          await AddressRepository().getAddressAddResponse(
+        address: address,
+        country_id: _selected_country!.id,
+        state_id: _selected_state!.id,
+        city_id: _selected_city!.id,
+        postal_code: postal_code,
+        phone: phone,
+        gst_no: gst_no,
+      );
 
-    if (addressAddResponse.result == false) {
+      if (addressAddResponse.result == false) {
+        ToastComponent.showDialog(addressAddResponse.message!, context,
+            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+        return;
+      }
+
       ToastComponent.showDialog(addressAddResponse.message!, context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-      return;
+
+      setModalState(() => _isAddingAddress = false);
+      Navigator.of(context, rootNavigator: true).pop();
+      afterAddingAnAddress();
+    } finally {
+      if (_isAddingAddress) {
+        if (context.mounted) {
+          setModalState(() => _isAddingAddress = false);
+        } else {
+          _isAddingAddress = false;
+        }
+      }
     }
-
-    ToastComponent.showDialog(addressAddResponse.message!, context,
-        gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-
-    Navigator.of(context, rootNavigator: true).pop();
-    afterAddingAnAddress();
   }
 
   onAddressUpdate(context, index, id) async {
@@ -1106,7 +1174,8 @@ class _AddressState extends State<Address> {
                             autofocus: false,
                             keyboardType: TextInputType.number,
                             inputFormatters: <TextInputFormatter>[
-                              FilteringTextInputFormatter.digitsOnly
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
                             ],
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
@@ -1151,7 +1220,8 @@ class _AddressState extends State<Address> {
                             autofocus: false,
                             keyboardType: TextInputType.number,
                             inputFormatters: <TextInputFormatter>[
-                              FilteringTextInputFormatter.digitsOnly
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
                             ],
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
@@ -1232,8 +1302,10 @@ class _AddressState extends State<Address> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () =>
-                            Navigator.of(context, rootNavigator: true).pop(),
+                        onPressed: _isAddingAddress
+                            ? null
+                            : () => Navigator.of(context, rootNavigator: true)
+                                .pop(),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: MyTheme.accent_color,
                           side: BorderSide(
@@ -1249,7 +1321,9 @@ class _AddressState extends State<Address> {
                     SizedBox(width: 3.w),
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () => onAddressAdd(context),
+                        onPressed: _isAddingAddress
+                            ? null
+                            : () => onAddressAdd(context, setModalState),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: MyTheme.accent_color,
                           foregroundColor: Colors.white,
@@ -1258,9 +1332,21 @@ class _AddressState extends State<Address> {
                               borderRadius: BorderRadius.circular(12)),
                           elevation: 1,
                         ),
-                        icon: const Icon(Icons.add_location_alt_outlined),
-                        label: Text(
-                            AppLocalizations.of(context)!.common_add_ucfirst),
+                        icon: _isAddingAddress
+                            ? SizedBox(
+                                width: 4.w,
+                                height: 4.w,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white),
+                                ),
+                              )
+                            : const Icon(Icons.add_location_alt_outlined),
+                        label: Text(_isAddingAddress
+                            ? 'Adding...'
+                            : AppLocalizations.of(context)!
+                                .common_add_ucfirst),
                       ),
                     ),
                   ],
@@ -1802,6 +1888,11 @@ class _AddressState extends State<Address> {
                           child: TextField(
                             controller: _phoneControllerListForUpdate[index],
                             autofocus: false,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: <TextInputFormatter>[
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
+                            ],
                             decoration: InputDecoration(
                                 hintText: AppLocalizations.of(context)!
                                     .address_screen_enter_phone,
@@ -2038,321 +2129,170 @@ class _AddressState extends State<Address> {
     }
   }
 
-  GestureDetector buildAddressItemCard(index) {
+  Widget buildAddressItemCard(int index) {
+    final address = _shippingAddressList[index];
+    final isDefault = _default_shipping_address == address.id;
+    final city = (address.city_name ?? '').toString().trim();
+    final state = (address.state_name ?? '').toString().trim();
+    final country = (address.country_name ?? '').toString().trim();
+    final postalCode = (address.postal_code ?? '').toString().trim();
+    final phone = (address.phone ?? '').toString().trim();
+    final gstNo = (address.gst_no ?? '').toString().trim();
+
+    Widget detailChip(IconData icon, String label) {
+      if (label.isEmpty) return const SizedBox.shrink();
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: .8.h),
+        decoration: BoxDecoration(
+          color: isDefault ? Colors.white : MyTheme.soft_accent_color,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 3.5.w, color: MyTheme.accent_color),
+            SizedBox(width: 1.5.w),
+            Text(label,
+                style: TextStyle(
+                    color: MyTheme.font_grey,
+                    fontSize: 12.5.sp,
+                    fontWeight: FontWeight.w500)),
+          ],
+        ),
+      );
+    }
+
     return GestureDetector(
       onDoubleTap: () {
-        if (_default_shipping_address != _shippingAddressList[index].id) {
-          onAddressSwitch(index);
-        }
+        if (!isDefault) onAddressSwitch(index);
       },
       child: Card(
+        color: isDefault ? const Color(0xffedf3fc) : Colors.white,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          side: _default_shipping_address == _shippingAddressList[index].id
-              ? BorderSide(color: MyTheme.accent_color, width: 2.0)
-              : BorderSide(color: MyTheme.light_grey, width: 1.0),
-          borderRadius: BorderRadius.circular(8.0),
+          side: BorderSide(
+            color: isDefault
+                ? MyTheme.accent_color
+                : MyTheme.accent_color.withOpacity(.14),
+            width: isDefault ? 1.6 : 1,
+          ),
+          borderRadius: BorderRadius.circular(22),
         ),
-        elevation: 0.0,
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        elevation: 0,
+        child: Padding(
+          padding: EdgeInsets.all(4.w),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 75,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .address_screen_address,
-                            style: TextStyle(
-                              color: MyTheme.grey_153,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 175,
-                          child: Text(
-                            _shippingAddressList[index].address,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.dark_grey,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
+                  Container(
+                    width: 14.w,
+                    height: 14.w,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
                     ),
+                    alignment: Alignment.center,
+                    child: Icon(Icons.location_on_outlined,
+                        color: MyTheme.accent_color, size: 7.w),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 75,
-                          child: Text(
-                            AppLocalizations.of(context)!.address_screen_city,
-                            style: TextStyle(
-                              color: MyTheme.grey_153,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 200,
-                          child: Text(
-                            _shippingAddressList[index].city_name,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.dark_grey,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 75,
-                          child: Text(
-                            AppLocalizations.of(context)!.address_screen_state,
-                            style: TextStyle(
-                              color: MyTheme.grey_153,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 200,
-                          child: Text(
-                            _shippingAddressList[index].state_name,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.dark_grey,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 75,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .address_screen_country,
-                            style: TextStyle(
-                              color: MyTheme.grey_153,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 200,
-                          child: Text(
-                            _shippingAddressList[index].country_name,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.dark_grey,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 75,
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .address_screen_postal_code,
-                            style: TextStyle(
-                              color: MyTheme.grey_153,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 200,
-                          child: Text(
-                            _shippingAddressList[index].postal_code,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.dark_grey,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 75,
-                          child: Text(
-                            AppLocalizations.of(context)!.address_screen_phone,
-                            style: TextStyle(
-                              color: MyTheme.grey_153,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 200,
-                          child: Text(
-                            _shippingAddressList[index].phone,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.dark_grey,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 75,
-                          child: Text(
-                            'GST NO',
-                            style: TextStyle(
-                              color: MyTheme.grey_153,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 200,
-                          child: Text(
-                            _shippingAddressList[index].gst_no == null
-                                ? "--"
-                                : _shippingAddressList[index].gst_no,
-                            maxLines: 2,
-                            style: TextStyle(
-                                color: MyTheme.dark_grey,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
+                  SizedBox(width: 3.w),
+                  Expanded(
+                    child: Text(
+                      (address.address ?? '').toString().trim(),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: MyTheme.font_grey,
+                        fontSize: 15.5.sp,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            app_language_rtl.$
-                ? Positioned(
-                    left: 0.0,
-                    top: 0.0,
-                    child: InkWell(
-                      onTap: () {
-                        buildShowUpdateFormDialog(context, index);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                            top: 16.0, left: 16.0, right: 16.0, bottom: 12.0),
-                        child: Icon(
-                          Icons.edit,
-                          color: MyTheme.dark_grey,
-                          size: 16,
+              SizedBox(height: 1.h),
+              Wrap(
+                spacing: 1.5.w,
+                runSpacing: 1.h,
+                children: [
+                  detailChip(Icons.location_city_outlined, city),
+                  detailChip(Icons.map_outlined, state),
+                  detailChip(Icons.public_outlined, country),
+                  detailChip(Icons.markunread_mailbox_outlined, postalCode),
+                ],
+              ),
+              SizedBox(height: .75.h),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(Icons.phone_outlined,
+                      size: 4.5.w, color: MyTheme.medium_grey),
+                  SizedBox(width: 2.w),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          phone,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: MyTheme.medium_grey, fontSize: 14.sp),
                         ),
-                      ),
-                    ))
-                : Positioned(
-                    right: 0.0,
-                    top: 0.0,
-                    child: InkWell(
-                      onTap: () {
-                        buildShowUpdateFormDialog(context, index);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                            top: 16.0, left: 16.0, right: 16.0, bottom: 12.0),
-                        child: Icon(
-                          Icons.edit,
-                          color: MyTheme.dark_grey,
-                          size: 16,
-                        ),
-                      ),
-                    )),
-            app_language_rtl.$
-                ? Positioned(
-                    left: 0,
-                    top: 40.0,
-                    child: InkWell(
-                      onTap: () {
-                        onPressDelete(_shippingAddressList[index].id);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                            top: 12.0, left: 16.0, right: 16.0, bottom: 16.0),
-                        child: Icon(
-                          Icons.delete_forever_outlined,
-                          color: MyTheme.dark_grey,
-                          size: 16,
-                        ),
-                      ),
-                    ))
-                : Positioned(
-                    right: 0,
-                    top: 40.0,
-                    child: InkWell(
-                      onTap: () {
-                        onPressDelete(_shippingAddressList[index].id);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                            top: 12.0, left: 16.0, right: 16.0, bottom: 16.0),
-                        child: Icon(
-                          Icons.delete_forever_outlined,
-                          color: MyTheme.dark_grey,
-                          size: 16,
-                        ),
-                      ),
-                    )),
-            OtherConfig.USE_GOOGLE_MAP
-                ? Positioned(
-                    right: 0,
-                    top: 80.0,
-                    child: InkWell(
-                      onTap: () {
+                        if (gstNo.isNotEmpty) ...[
+                          SizedBox(height: .25.h),
+                          Text('GST No.  $gstNo',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: MyTheme.medium_grey,
+                                  fontSize: 12.5.sp)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (OtherConfig.USE_GOOGLE_MAP)
+                    IconButton(
+                      tooltip: 'Map',
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints.tightFor(width: 38, height: 38),
+                      onPressed: () {
                         Navigator.push(context,
                             MaterialPageRoute(builder: (context) {
-                          return MapLocation(
-                              address: _shippingAddressList[index]);
-                        })).then((value) {
-                          onPopped(value);
-                        });
+                          return MapLocation(address: address);
+                        })).then(onPopped);
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                            top: 12.0, left: 16.0, right: 16.0, bottom: 16.0),
-                        child: Icon(
-                          Icons.location_on,
-                          color: MyTheme.dark_grey,
-                          size: 16,
-                        ),
-                      ),
-                    ))
-                : Container()
-          ],
+                      icon: Icon(Icons.map_outlined,
+                          color: MyTheme.accent_color, size: 20),
+                    ),
+                  IconButton(
+                    tooltip: 'Edit address',
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 46, height: 46),
+                    onPressed: () => buildShowUpdateFormDialog(context, index),
+                    icon: Icon(Icons.edit_outlined,
+                        color: MyTheme.accent_color, size: 23),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete address',
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 46, height: 46),
+                    onPressed: () => onPressDelete(address.id),
+                    icon: Icon(Icons.delete_outline_rounded,
+                        color: const Color(0xffd64545), size: 24),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
