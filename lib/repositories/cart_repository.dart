@@ -1,7 +1,7 @@
 import 'dart:developer';
 
 import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:active_ecommerce_flutter/data_model/cart_response.dart';

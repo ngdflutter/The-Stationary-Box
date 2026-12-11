@@ -1,5 +1,5 @@
 import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'package:active_ecommerce_flutter/data_model/wallet_balance_response.dart';
 import 'package:active_ecommerce_flutter/data_model/wallet_recharge_response.dart';
 import 'package:flutter/foundation.dart';
@@ -17,7 +17,6 @@ class WalletRepository {
       },
     );
 
-    print(response.body.toString());
     return walletBalanceResponseFromJson(response.body);
   }
 
@@ -34,7 +33,6 @@ class WalletRepository {
     );
 
     print("url:" +url.toString());
-    print(response.body);
     return walletRechargeResponseFromJson(response.body);
   }
 }

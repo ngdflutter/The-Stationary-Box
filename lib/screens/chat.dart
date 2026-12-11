@@ -1,3 +1,7 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/custom/toast_component.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'dart:ui';
@@ -13,6 +17,7 @@ import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 
 class Chat extends StatefulWidget {
   Chat({
@@ -47,28 +52,63 @@ class _ChatState extends State<Chat> {
   bool _showLoadingContainer = false;
   int _last_id = 0;
 
+  // Load state for the message history.
+  bool _isLoading = false;
+  bool _loadFailed = false;
+  int _generation = 0;
+
+  // Polls for new messages every few seconds while the screen is open.
+  Timer? _pollTimer;
+  bool _isPolling = false;
+
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
-
     fetchData();
+    _pollTimer = Timer.periodic(
+        const Duration(seconds: 5), (_) => get_new_message());
   }
 
-  fetchData() async {
-    var messageResponse = await ChatRepository().getMessageResponse(
-        conversation_id: widget.conversation_id, page: _page);
-    _list.addAll(messageResponse.messages!);
-    _isInitial = false;
-    _totalData = messageResponse.meta!.total!;
-    _showLoadingContainer = false;
-    _last_id = _list[0].id;
-    setState(() {});
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _chatTextController.dispose();
+    _chatScrollController.dispose();
+    _xcrollController.dispose();
+    super.dispose();
+  }
 
-    fetch_new_message();
+  Future<void> fetchData() async {
+    if (_isLoading) return;
+    final generation = _generation;
+    _isLoading = true;
+    _loadFailed = false;
+    dynamic messageResponse;
+    try {
+      messageResponse = await ChatRepository().getMessageResponse(
+          conversation_id: widget.conversation_id, page: _page);
+    } catch (e) {
+      debugPrint('Chat messages load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    _isLoading = false;
+    if (messageResponse == null) {
+      _loadFailed = true;
+      if (_page > 1) _page--;
+    } else {
+      _list.addAll(messageResponse.messages ?? []);
+      _totalData = messageResponse.meta?.total ?? _list.length;
+      if (_list.isNotEmpty && _list[0].id != null) _last_id = _list[0].id;
+    }
+    _isInitial = false;
+    _showLoadingContainer = false;
+    setState(() {});
   }
 
   reset() {
+    _generation++;
+    _isLoading = false;
+    _loadFailed = false;
     _list.clear();
     _isInitial = true;
     _totalData = 0;
@@ -80,76 +120,93 @@ class _ChatState extends State<Chat> {
 
   Future<void> _onRefresh() async {
     reset();
-    fetchData();
+    await fetchData();
   }
 
   onPressLoadMore() {
+    if (_isLoading || _isInitial || _list.length >= _totalData) return;
     setState(() {
       _page++;
+      _showLoadingContainer = true;
     });
-    _showLoadingContainer = true;
     fetchData();
   }
 
+  void _scrollToLatest() {
+    if (!_xcrollController.hasClients) return;
+    _xcrollController.animateTo(
+      _xcrollController.position.maxScrollExtent + 100,
+      curve: Curves.easeOut,
+      duration: const Duration(milliseconds: 500),
+    );
+  }
+
+  // True while a message is being sent (drives the send-button spinner).
+  bool _isSendingMessage = false;
+
   onTapSendMessage() async {
+    if (_isSendingMessage) return;
     var chatText = _chatTextController.text.toString();
-    _chatTextController.clear();
     //print(chatText);
-    if (chatText != "") {
+    if (chatText.trim() != "") {
       final DateTime now = DateTime.now();
       final intl.DateFormat date_formatter = intl.DateFormat('yyyy-MM-dd');
       final intl.DateFormat time_formatter = intl.DateFormat('hh:ss');
       final String formatted_date = date_formatter.format(now);
       final String formatted_time = time_formatter.format(now);
 
-      var messageResponse = await ChatRepository().getInserMessageResponse(
-          conversation_id: widget.conversation_id, message: chatText);
-      _list = [
-        messageResponse.messages,
-        _list,
-      ].expand((x) => x!).toList(); //prepend
-      _last_id = _list[0].id;
+      _chatTextController.clear();
+      setState(() => _isSendingMessage = true);
+      dynamic messageResponse;
+      try {
+        messageResponse = await ChatRepository().getInserMessageResponse(
+            conversation_id: widget.conversation_id, message: chatText);
+      } catch (e) {
+        debugPrint('Send message failed: $e');
+      } finally {
+        if (mounted) setState(() => _isSendingMessage = false);
+      }
+      if (!mounted) return;
+      if (messageResponse == null || messageResponse.messages == null) {
+        // Put the text back so the user doesn't lose what they typed.
+        if (_chatTextController.text.isEmpty) {
+          _chatTextController.text = chatText;
+        }
+        ToastComponent.showDialog(
+            'Could not send the message. Please try again.', context,
+            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+        return;
+      }
+      _list = [...messageResponse.messages!, ..._list]; // newest first
+      if (_list.isNotEmpty && _list[0].id != null) _last_id = _list[0].id;
+      _totalData += (messageResponse.messages!.length as int);
       setState(() {});
-
-      _xcrollController.animateTo(
-        _xcrollController.position.maxScrollExtent + 100,
-        curve: Curves.easeOut,
-        duration: const Duration(milliseconds: 500),
-      );
+      _scrollToLatest();
     }
   }
 
-  fetch_new_message() async {
-    print('fetch new message hit');
-    print('-------------');
-    await Future.delayed(const Duration(seconds: 5), () {
-      print('fetch new message start');
-      print('##################');
-      get_new_message();
-    }).then((value) {
-      print('again');
-      fetch_new_message();
-    });
-  }
-
-  get_new_message() async {
-    var messageResponse = await ChatRepository().getNewMessageResponse(
-        conversation_id: widget.conversation_id, last_message_id: _last_id);
-    _list = [
-      messageResponse.messages,
-      _list,
-    ].expand((x) => x!).toList(); //prepend
-    _last_id = _list[0].id;
+  // Called by the poll timer; skipped while another request is running.
+  Future<void> get_new_message() async {
+    if (_isPolling || _isInitial || _isLoading || _loadFailed) return;
+    _isPolling = true;
+    final generation = _generation;
+    dynamic messageResponse;
+    try {
+      messageResponse = await ChatRepository().getNewMessageResponse(
+          conversation_id: widget.conversation_id, last_message_id: _last_id);
+    } catch (e) {
+      debugPrint('Chat poll failed: $e');
+    } finally {
+      _isPolling = false;
+    }
+    if (!mounted || generation != _generation) return;
+    final List<dynamic> fresh = messageResponse?.messages ?? [];
+    if (fresh.isEmpty) return;
+    _list = [...fresh, ..._list]; // newest first
+    if (_list[0].id != null) _last_id = _list[0].id;
+    _totalData += fresh.length;
     setState(() {});
-
-    // if new message comes in
-    if (messageResponse.messages!.length > 0) {
-      _xcrollController.animateTo(
-        _xcrollController.position.maxScrollExtent + 100,
-        curve: Curves.easeOut,
-        duration: const Duration(milliseconds: 500),
-      );
-    }
+    _scrollToLatest();
   }
 
   @override
@@ -176,16 +233,18 @@ class _ChatState extends State<Chat> {
                           borderRadius: BorderRadius.circular(0.0),
                         ),
                         child: Text(
-                          AppLocalizations.of(context)!
-                              .home_screen_featured_categories,
+                          'Load older messages',
                           style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.w600),
                         ),
-                        onPressed: () {
-                          onPressLoadMore();
-                        },
+                        onPressed: _list.length < _totalData
+                            ? () {
+                                onPressLoadMore();
+                              }
+                            : null,
+                        disabledColor: MyTheme.accent_color.withOpacity(.4),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(16.0),
@@ -267,9 +326,9 @@ class _ChatState extends State<Chat> {
                     ),
                     child: ClipRRect(
                         borderRadius: BorderRadius.circular(35),
-                        child: FadeInImage.assetNetwork(
+                        child: AppNetworkImage(
                           placeholder: 'assets/placeholder.png',
-                          image: AppConfig.BASE_PATH + widget.messenger_image!,
+                          image: AppConfig.BASE_PATH + (widget.messenger_image ?? ''),
                           fit: BoxFit.contain,
                         )),
                   ),
@@ -281,7 +340,7 @@ class _ChatState extends State<Chat> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.messenger_name!,
+                            widget.messenger_name ?? '',
                             textAlign: TextAlign.left,
                             overflow: TextOverflow.ellipsis,
                             maxLines: 2,
@@ -292,7 +351,7 @@ class _ChatState extends State<Chat> {
                                 fontWeight: FontWeight.w600),
                           ),
                           Text(
-                            widget.messenger_title!,
+                            widget.messenger_title ?? '',
                             textAlign: TextAlign.left,
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
@@ -349,15 +408,19 @@ class _ChatState extends State<Chat> {
           },
         ),
       );
-    } else if (_totalData == 0) {
+    } else if (_loadFailed) {
+      return LoadErrorView(
+        centered: true,
+        title: 'Couldn’t load this conversation',
+        onRetry: _onRefresh,
+      );
+    } else {
       return EmptyState(
         centered: true,
         icon: Icons.chat_bubble_outline,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Your conversation history will appear here.',
       );
-    } else {
-      return Container(); // should never be happening
     }
   }
 
@@ -411,9 +474,11 @@ class _ChatState extends State<Chat> {
         Padding(
           padding: const EdgeInsets.all(8.0),
           child: GestureDetector(
-            onTap: () {
-              onTapSendMessage();
-            },
+            onTap: _isSendingMessage
+                ? null
+                : () {
+                    onTapSendMessage();
+                  },
             child: Container(
               width: 40,
               height: 40,
@@ -426,11 +491,13 @@ class _ChatState extends State<Chat> {
                 //shape: BoxShape.rectangle,
               ),
               child: Center(
-                child: Icon(
-                  Icons.send,
-                  color: Colors.white,
-                  size: 16,
-                ),
+                child: _isSendingMessage
+                    ? const ButtonLoader(size: 16, strokeWidth: 2)
+                    : Icon(
+                        Icons.send,
+                        color: Colors.white,
+                        size: 16,
+                      ),
               ),
             ),
           ),
@@ -458,13 +525,13 @@ class _ChatState extends State<Chat> {
               Container(
                 width: double.infinity,
                 child: Text(
-                  text,
+                  '${text ?? ''}',
                   textAlign: TextAlign.left,
                   style: TextStyle(
                       color: MyTheme.font_grey, fontSize: 13, wordSpacing: 1),
                 ),
               ),
-              Text(date + " " + time,
+              Text('${date ?? ''} ${time ?? ''}'.trim(),
                   style: TextStyle(color: MyTheme.medium_grey, fontSize: 10)),
             ],
           ),
@@ -489,13 +556,13 @@ class _ChatState extends State<Chat> {
               Container(
                 width: double.infinity,
                 child: Text(
-                  text,
+                  '${text ?? ''}',
                   textAlign: TextAlign.left,
                   style: TextStyle(
                       color: MyTheme.font_grey, fontSize: 13, wordSpacing: 1),
                 ),
               ),
-              Text(date + " " + time,
+              Text('${date ?? ''} ${time ?? ''}'.trim(),
                   style: TextStyle(color: MyTheme.medium_grey, fontSize: 10)),
             ],
           ),

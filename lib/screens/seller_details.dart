@@ -1,3 +1,5 @@
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:active_ecommerce_flutter/screens/seller_products.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
@@ -39,81 +41,159 @@ class _SellerDetailsState extends State<SellerDetails> {
   List<dynamic> _featuredProducts = [];
   bool _featuredProductInit = false;
 
+  // Failure flags: a failed section shows "Try again" instead of a shimmer
+  // that never ends.
+  bool _shopFailed = false;
+  bool _newArrivalFailed = false;
+  bool _topFailed = false;
+  bool _featuredFailed = false;
+
+  /// Bumped on refresh so responses from before the refresh are dropped
+  /// (they used to be appended, duplicating products).
+  int _generation = 0;
+
+  int get _shopId => widget.id ?? 0;
+
   @override
   void initState() {
-    fetchAll();
     super.initState();
+    fetchAll();
   }
 
   @override
   void dispose() {
+    _mainScrollController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  fetchAll() {
-    fetchProductDetails();
-    fetchNewArrivalProducts();
-    fetchTopProducts();
-    fetchFeaturedProducts();
+  Future<void> fetchAll() {
+    return Future.wait([
+      fetchProductDetails(),
+      fetchNewArrivalProducts(),
+      fetchTopProducts(),
+      fetchFeaturedProducts(),
+    ]);
   }
 
-  fetchProductDetails() async {
-    var shopDetailsResponse = await ShopRepository().getShopInfo(id: widget.id);
+  bool _isCurrent(int generation) => mounted && generation == _generation;
 
-    //print('ss:' + shopDetailsResponse.toString());
-    if (shopDetailsResponse.shops!.length > 0) {
-      _shopDetails = shopDetailsResponse.shops![0];
-    }
-
-    if (_shopDetails != null) {
-      _shopDetails.sliders.forEach((slider) {
-        _carouselImageList.add(slider);
+  Future<void> fetchProductDetails() async {
+    final generation = _generation;
+    try {
+      final shopDetailsResponse =
+          await ShopRepository().getShopInfo(id: _shopId);
+      if (!_isCurrent(generation)) return;
+      final shops = shopDetailsResponse.shops ?? [];
+      setState(() {
+        _shopDetails = shops.isNotEmpty ? shops[0] : null;
+        _carouselImageList = List<dynamic>.from(
+            (_shopDetails?.sliders ?? []).where(
+                (s) => s != null && s.toString().isNotEmpty));
+        _carouselInit = true;
+        // No shop in the response: show the error view, not a shimmer.
+        _shopFailed = _shopDetails == null;
+      });
+    } catch (e) {
+      debugPrint('Shop info failed: $e');
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _carouselInit = true;
+        _shopFailed = true;
       });
     }
-    _carouselInit = true;
-
-    setState(() {});
   }
 
-  fetchNewArrivalProducts() async {
-    var newArrivalProductResponse =
-        await ShopRepository().getNewFromThisSellerProducts(id: widget.id!);
-    _newArrivalProducts.addAll(newArrivalProductResponse.products!);
-    _newArrivalProductInit = true;
-
-    setState(() {});
+  Future<void> fetchNewArrivalProducts() async {
+    final generation = _generation;
+    try {
+      final response =
+          await ShopRepository().getNewFromThisSellerProducts(id: _shopId);
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _newArrivalProducts = List<dynamic>.from(response.products ?? []);
+        _newArrivalProductInit = true;
+        _newArrivalFailed = false;
+      });
+    } catch (e) {
+      debugPrint('Shop new arrivals failed: $e');
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _newArrivalProductInit = true;
+        _newArrivalFailed = true;
+      });
+    }
   }
 
-  fetchTopProducts() async {
-    var topProductResponse =
-        await ShopRepository().getTopFromThisSellerProducts(id: widget.id!);
-    _topProducts.addAll(topProductResponse.products!);
-    _topProductInit = true;
+  Future<void> fetchTopProducts() async {
+    final generation = _generation;
+    try {
+      final response =
+          await ShopRepository().getTopFromThisSellerProducts(id: _shopId);
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _topProducts = List<dynamic>.from(response.products ?? []);
+        _topProductInit = true;
+        _topFailed = false;
+      });
+    } catch (e) {
+      debugPrint('Shop top products failed: $e');
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _topProductInit = true;
+        _topFailed = true;
+      });
+    }
   }
 
-  fetchFeaturedProducts() async {
-    var featuredProductResponse = await ShopRepository()
-        .getfeaturedFromThisSellerProducts(id: widget.id!);
-    _featuredProducts.addAll(featuredProductResponse.products!);
-    _featuredProductInit = true;
+  Future<void> fetchFeaturedProducts() async {
+    final generation = _generation;
+    try {
+      final response = await ShopRepository()
+          .getfeaturedFromThisSellerProducts(id: _shopId);
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _featuredProducts = List<dynamic>.from(response.products ?? []);
+        _featuredProductInit = true;
+        _featuredFailed = false;
+      });
+    } catch (e) {
+      debugPrint('Shop featured products failed: $e');
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _featuredProductInit = true;
+        _featuredFailed = true;
+      });
+    }
   }
 
-  reset() {
+  void reset() {
+    _generation++;
     _shopDetails = null;
-    _carouselImageList.clear();
+    _carouselImageList = [];
     _carouselInit = false;
-    _newArrivalProducts.clear();
-    _topProducts.clear();
-    _featuredProducts.clear();
+    _current_slider = 0;
+    _newArrivalProducts = [];
+    _topProducts = [];
+    _featuredProducts = [];
     _topProductInit = false;
     _newArrivalProductInit = false;
     _featuredProductInit = false;
+    _shopFailed = false;
+    _newArrivalFailed = false;
+    _topFailed = false;
+    _featuredFailed = false;
     setState(() {});
   }
 
   Future<void> _onPageRefresh() async {
     reset();
-    fetchAll();
+    await fetchAll();
+  }
+
+  void _retrySection(void Function() clear, Future<void> Function() fetch) {
+    setState(clear);
+    fetch();
   }
 
   @override
@@ -125,10 +205,23 @@ class _SellerDetailsState extends State<SellerDetails> {
           appBar: buildAppBar(context),
           bottomNavigationBar: buildBottomAppBar(context),
           body: RefreshIndicator(
-            color: MyTheme.accent_color,
-            backgroundColor: Colors.white,
+            color: Colors.white,
+            backgroundColor: MyTheme.accent_color,
             onRefresh: _onPageRefresh,
-            child: CustomScrollView(
+            child: _shopFailed
+                ? CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: LoadErrorView(
+                          title: 'Couldn’t load this shop',
+                          onRetry: _onPageRefresh,
+                        ),
+                      ),
+                    ],
+                  )
+                : CustomScrollView(
               controller: _mainScrollController,
               physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics()),
@@ -231,6 +324,15 @@ class _SellerDetailsState extends State<SellerDetails> {
   }
 
   buildfeaturedProductList() {
+    if (_featuredFailed) {
+      return LoadErrorView(
+        compact: true,
+        onRetry: () => _retrySection(() {
+          _featuredFailed = false;
+          _featuredProductInit = false;
+        }, fetchFeaturedProducts),
+      );
+    }
     if (_featuredProductInit == false && _featuredProducts.length == 0) {
       return SingleChildScrollView(
           child: ShimmerHelper()
@@ -286,6 +388,7 @@ class _SellerDetailsState extends State<SellerDetails> {
             enlargeCenterPage: true,
             scrollDirection: Axis.horizontal,
             onPageChanged: (index, reason) {
+              if (!mounted) return;
               setState(() {
                 _current_slider = index;
               });
@@ -300,17 +403,17 @@ class _SellerDetailsState extends State<SellerDetails> {
                       margin: EdgeInsets.symmetric(horizontal: 5.0),
                       child: ClipRRect(
                           borderRadius: BorderRadius.all(Radius.circular(8)),
-                          child: FadeInImage.assetNetwork(
+                          child: AppNetworkImage(
                             placeholder: 'assets/placeholder_rectangle.png',
-                            image: AppConfig.BASE_PATH + i,
+                            image: AppConfig.BASE_PATH + i.toString(),
                             fit: BoxFit.fill,
                           ))),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: _carouselImageList.map((url) {
-                        int index = _carouselImageList.indexOf(url);
+                      children: List.generate(_carouselImageList.length,
+                          (index) {
                         return Container(
                           width: 7.0,
                           height: 7.0,
@@ -323,7 +426,7 @@ class _SellerDetailsState extends State<SellerDetails> {
                                 : Color.fromRGBO(112, 112, 112, .3),
                           ),
                         );
-                      }).toList(),
+                      }),
                     ),
                   ),
                 ],
@@ -371,8 +474,8 @@ class _SellerDetailsState extends State<SellerDetails> {
       onPressed: () {
         Navigator.push(context, MaterialPageRoute(builder: (context) {
           return SellerProducts(
-            id: _shopDetails.id,
-            shop_name: _shopDetails.name,
+            id: _shopDetails?.id,
+            shop_name: _shopDetails?.name ?? '',
           );
         }));
       },
@@ -380,6 +483,15 @@ class _SellerDetailsState extends State<SellerDetails> {
   }
 
   buildTopSellingProductList() {
+    if (_topFailed) {
+      return LoadErrorView(
+        compact: true,
+        onRetry: () => _retrySection(() {
+          _topFailed = false;
+          _topProductInit = false;
+        }, fetchTopProducts),
+      );
+    }
     if (_topProductInit == false && _topProducts.length == 0) {
       return Column(
         children: [
@@ -433,6 +545,18 @@ class _SellerDetailsState extends State<SellerDetails> {
   }
 
   buildNewArrivalList() {
+    if (_newArrivalFailed) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 8.0),
+        child: LoadErrorView(
+          compact: true,
+          onRetry: () => _retrySection(() {
+            _newArrivalFailed = false;
+            _newArrivalProductInit = false;
+          }, fetchNewArrivalProducts),
+        ),
+      );
+    }
     if (_newArrivalProductInit == false && _newArrivalProducts.length == 0) {
       return Row(
         children: [
@@ -499,11 +623,13 @@ class _SellerDetailsState extends State<SellerDetails> {
         ),
       ),
       title: Container(
-        child: Container(
-            width: 350,
+        child: SizedBox(
+            width: double.infinity,
             child: _shopDetails != null
                 ? buildAppbarShopDetails()
-                : Row(
+                : _shopFailed
+                    ? const SizedBox.shrink()
+                    : Row(
                     children: [
                       ShimmerHelper()
                           .buildBasicShimmer(height: 60.0, width: 60.0),
@@ -533,6 +659,7 @@ class _SellerDetailsState extends State<SellerDetails> {
           child: IconButton(
             icon: Icon(Icons.location_on, color: MyTheme.dark_grey),
             onPressed: () {
+              if (_shopDetails == null) return;
               showDialog(
                   context: context,
                   builder: (_) => Directionality(
@@ -546,7 +673,7 @@ class _SellerDetailsState extends State<SellerDetails> {
                             padding: const EdgeInsets.symmetric(
                                 vertical: 8.0, horizontal: 16.0),
                             child: Text(
-                              _shopDetails.address,
+                              (_shopDetails?.address ?? '').toString(),
                               maxLines: 3,
                               style: TextStyle(
                                   color: MyTheme.font_grey, fontSize: 14),
@@ -588,21 +715,20 @@ class _SellerDetailsState extends State<SellerDetails> {
         ),
         child: ClipRRect(
             borderRadius: BorderRadius.circular(5),
-            child: FadeInImage.assetNetwork(
+            child: AppNetworkImage(
               placeholder: 'assets/placeholder.png',
-              image: AppConfig.BASE_PATH + _shopDetails.logo,
+              image: AppConfig.BASE_PATH + (_shopDetails.logo ?? '').toString(),
               fit: BoxFit.cover,
             )),
       ),
-      Container(
-        width: 220,
+      Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
               child: Text(
-                _shopDetails.name,
+                (_shopDetails.name ?? '').toString(),
                 overflow: TextOverflow.ellipsis,
                 maxLines: 2,
                 style: TextStyle(
@@ -628,7 +754,8 @@ class _SellerDetailsState extends State<SellerDetails> {
         RatingBar(
           itemSize: 14.0,
           ignoreGestures: true,
-          initialRating: double.parse(_shopDetails.rating.toString()),
+          initialRating:
+              (double.tryParse('${_shopDetails?.rating}') ?? 0).clamp(0, 5),
           direction: Axis.horizontal,
           allowHalfRating: true,
           itemCount: 5,
@@ -638,9 +765,7 @@ class _SellerDetailsState extends State<SellerDetails> {
             empty: Icon(Icons.star, color: Color.fromRGBO(224, 224, 225, 1)),
           ),
           itemPadding: EdgeInsets.only(right: 4.0),
-          onRatingUpdate: (rating) {
-            print(rating);
-          },
+          onRatingUpdate: (rating) {},
         ),
       ],
     );

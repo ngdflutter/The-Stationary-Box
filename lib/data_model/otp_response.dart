@@ -32,7 +32,10 @@ class OtpResponse {
         accessToken: json["access_token"],
         tokenType: json["token_type"],
         expiresAt: json["expires_at"],
-        user: User.fromJson(json["user"]),
+        // Absent when the code is wrong; parsing it used to crash.
+        user: json["user"] is Map<String, dynamic>
+            ? User.fromJson(json["user"])
+            : null,
       );
 
   Map<String, dynamic> toJson() => {
@@ -41,7 +44,7 @@ class OtpResponse {
         "access_token": accessToken,
         "token_type": tokenType,
         "expires_at": expiresAt,
-        "user": user!.toJson(),
+        "user": user?.toJson(),
       };
 }
 

@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/repositories/language_repository.dart';
@@ -10,6 +11,8 @@ import 'package:active_ecommerce_flutter/providers/locale_provider.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as api;
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 
 
 class ChangeLanguage extends StatefulWidget {
@@ -35,30 +38,37 @@ class _ChangeLanguageState extends State<ChangeLanguage> {
 
   @override
   void dispose() {
-    super.dispose();
     _mainScrollController.dispose();
+    super.dispose();
   }
 
-  fetchList() async {
-    var languageListResponse = await LanguageRepository().getLanguageList();
-    _list.addAll(languageListResponse.languages!);
+  bool _loadFailed = false;
+  int _generation = 0;
 
-    var idx = 0;
-    if (_list.length > 0) {
-      _list.forEach((lang) {
-        if (lang.code == app_language.$) {
-          setState(() {
-            _selected_index = idx;
-          });
-        }
-        idx++;
-      });
+  Future<void> fetchList() async {
+    final generation = _generation;
+    dynamic languageListResponse;
+    try {
+      languageListResponse = await LanguageRepository().getLanguageList();
+    } catch (e) {
+      debugPrint('Language list load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    if (languageListResponse == null) {
+      _loadFailed = true;
+    } else {
+      _list.addAll(languageListResponse.languages ?? []);
+      for (var idx = 0; idx < _list.length; idx++) {
+        if (_list[idx].code == app_language.$) _selected_index = idx;
+      }
     }
     _isInitial = false;
     setState(() {});
   }
 
   reset() {
+    _generation++;
+    _loadFailed = false;
     _list.clear();
     _isInitial = true;
     _selected_index = 0;
@@ -67,7 +77,7 @@ class _ChangeLanguageState extends State<ChangeLanguage> {
 
   Future<void> _onRefresh() async {
     reset();
-    fetchList();
+    await fetchList();
   }
 
   onPopped(value) {
@@ -76,11 +86,17 @@ class _ChangeLanguageState extends State<ChangeLanguage> {
   }
 
   onCouponRemove() async {
-    var couponRemoveResponse =
-        await CouponRepository().getCouponRemoveResponse();
+    dynamic couponRemoveResponse;
+    try {
+      couponRemoveResponse = await CouponRepository().getCouponRemoveResponse();
+    } catch (e) {
+      debugPrint('Coupon remove failed: $e');
+    }
+    if (!mounted || couponRemoveResponse == null) return;
 
     if (couponRemoveResponse.result == false) {
-      ToastComponent.showDialog(couponRemoveResponse.message!, context,
+      ToastComponent.showDialog(
+          couponRemoveResponse.message ?? 'Something went wrong', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
       return;
     }
@@ -92,16 +108,20 @@ class _ChangeLanguageState extends State<ChangeLanguage> {
         _selected_index = index;
       });
 
-      app_language.$ = _list[_selected_index].code;
+      final language = _list[_selected_index];
+      final String code = language.code ?? 'en';
+      final String mobileCode = language.mobile_app_code ?? code;
+      app_language.$ = code;
       app_language.save();
-      app_mobile_language.$ = _list[_selected_index].mobile_app_code;
+      app_mobile_language.$ = mobileCode;
       app_mobile_language.save();
-      app_language_rtl.$ = _list[_selected_index].rtl;
+      app_language_rtl.$ = language.rtl ?? false;
       app_language_rtl.save();
 
-      // var local_provider = new LocaleProvider();
-      // local_provider.setLocale(_list[_selected_index].code);
-      Provider.of<LocaleProvider>(context,listen: false).setLocale(_list[_selected_index].mobile_app_code);
+      // Cached catalog responses are in the old language.
+      api.clearApiCache();
+
+      Provider.of<LocaleProvider>(context, listen: false).setLocale(mobileCode);
 
       Navigator.push(context,
           MaterialPageRoute(builder: (context) {
@@ -184,7 +204,13 @@ class _ChangeLanguageState extends State<ChangeLanguage> {
           },
         ),
       );
-    } else if (!_isInitial && _list.length == 0) {
+    } else if (_loadFailed) {
+      return LoadErrorView(
+        centered: true,
+        title: 'Couldn’t load languages',
+        onRetry: _onRefresh,
+      );
+    } else {
       return Container(
           height: 100,
           child: Center(
@@ -223,9 +249,9 @@ class _ChangeLanguageState extends State<ChangeLanguage> {
                           _list[index].image,
                           fit: BoxFit.fitWidth,
                         ),*/
-                              FadeInImage.assetNetwork(
+                              AppNetworkImage(
                             placeholder: 'assets/placeholder.png',
-                            image: _list[index].image,
+                            image: _list[index].image ?? "",
                             fit: BoxFit.fitWidth,
                           ))),
                   Container(

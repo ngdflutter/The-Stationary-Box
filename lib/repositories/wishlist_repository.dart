@@ -1,5 +1,5 @@
 import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'package:active_ecommerce_flutter/data_model/wishlist_check_response.dart';
 import 'package:active_ecommerce_flutter/data_model/wishlist_delete_response.dart';
 import 'package:active_ecommerce_flutter/data_model/wishlist_response.dart';

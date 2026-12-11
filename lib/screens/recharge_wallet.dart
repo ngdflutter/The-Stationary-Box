@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/screens/stripe_screen.dart';
@@ -375,7 +376,7 @@ class _RechargeWalletState extends State<RechargeWallet> {
                           _paymentTypeList[index].image,
                           fit: BoxFit.fitWidth,
                         ),*/
-                              FadeInImage.assetNetwork(
+                              AppNetworkImage(
                             placeholder: 'assets/placeholder.png',
                             image: _paymentTypeList[index].image,
                             fit: BoxFit.fitWidth,

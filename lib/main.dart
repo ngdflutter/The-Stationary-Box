@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dart:async';
 import 'app_config.dart';
 import 'package:active_ecommerce_flutter/services/push_notification_service.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:one_context/one_context.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
@@ -27,6 +28,12 @@ import 'lang_config.dart';
 
 main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+    print('Firebase initialized: ${Firebase.app().options.projectId}');
+  } catch (e) {
+    print('Firebase initialization failed: $e');
+  }
   ErrorWidget.builder = (FlutterErrorDetails details) {
     final message = details.exceptionAsString();
     final isImageFailure = message.contains('Invalid image data') ||
@@ -50,29 +57,40 @@ main() async {
     DeviceOrientation.portraitDown,
   ]);
 
+  // Refreshes the signed-in user's details in the background. It must never
+  // throw: the server sometimes answers with an HTML page, and a failure here
+  // simply keeps the details saved from last time.
   fetch_user() async {
-    var userByTokenResponse =
-        await SignupOtpRepository().getUserByTokenResponse();
-    print(is_logged_in.$);
+    if ((access_token.$ ?? '').isEmpty) return;
+    try {
+      final user = await SignupOtpRepository().getUserByTokenResponse();
+      if (user.result != true) return;
 
-    if (userByTokenResponse.result == true) {
       is_logged_in.$ = true;
       is_logged_in.save();
-
-      user_id.$ = userByTokenResponse.id!;
-      user_id.save();
-      user_name.$ = userByTokenResponse.name!;
+      if (user.id != null) {
+        user_id.$ = user.id!;
+        user_id.save();
+      }
+      user_name.$ = user.name ?? user_name.$;
       user_name.save();
-      print(userByTokenResponse.name);
-      print(user_name.$);
-      user_email.$ = userByTokenResponse.email!;
+      user_email.$ = user.email ?? user_email.$;
       user_email.save();
-      user_phone.$ = userByTokenResponse.phone!;
+      user_phone.$ = user.phone ?? user_phone.$;
       user_phone.save();
-      avatar_original.$ = userByTokenResponse.avatar_original!;
+      avatar_original.$ = user.avatar_original ?? avatar_original.$;
       avatar_original.save();
+    } catch (e) {
+      debugPrint('Could not refresh the signed-in user: $e');
     }
   }
+
+  // SharedValue must be initialised before any saved value is loaded. The
+  // loads used to start first, while wrapApp only ran when the first frame
+  // was built; whenever a saved value came back before that, writing it
+  // threw "SharedValue was not initalized" and the value was lost (for
+  // access_token, the user looked signed out after reopening the app).
+  final app = SharedValue.wrapApp(MyApp());
 
   app_language.load();
   app_mobile_language.load();
@@ -89,11 +107,7 @@ main() async {
 
   runApp(
     ResponsiveSizer(
-      builder: (context, orientation, screenType) {
-        return SharedValue.wrapApp(
-          MyApp(),
-        );
-      },
+      builder: (context, orientation, screenType) => app,
     ),
   );
 }

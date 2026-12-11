@@ -1,3 +1,6 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'dart:ui';
@@ -36,6 +39,12 @@ class _ProductReviewsState extends State<ProductReviews> {
   int _totalData = 0;
   bool _showLoadingContainer = false;
 
+  // Load state: a request in flight, the last one failed, and a
+  // generation number so a response arriving after a refresh is dropped.
+  bool _isLoading = false;
+  bool _loadFailed = false;
+  int _generation = 0;
+
   @override
   void initState() {
     // TODO: implement initState
@@ -43,34 +52,55 @@ class _ProductReviewsState extends State<ProductReviews> {
 
     fetchData();
 
+    // Load the next page a little before the end of the list.
     _xcrollController.addListener(() {
-      //print("position: " + _xcrollController.position.pixels.toString());
-      //print("max: " + _xcrollController.position.maxScrollExtent.toString());
-
-      if (_xcrollController.position.pixels ==
-          _xcrollController.position.maxScrollExtent) {
-        setState(() {
-          _page++;
-        });
-        _showLoadingContainer = true;
-        fetchData();
-      }
+      if (!_xcrollController.hasClients) return;
+      final position = _xcrollController.position;
+      if (position.pixels < position.maxScrollExtent - 350) return;
+      if (_loadFailed || _isInitial) return;
+      _loadMore();
     });
   }
 
-  fetchData() async {
-    var reviewResponse = await ReviewRepository().getReviewResponse(
-      widget.id!,
-      page: _page,
-    );
-    _reviewList.addAll(reviewResponse.reviews!);
+  void _loadMore() {
+    if (_isLoading || _reviewList.length >= _totalData) return;
+    _page++;
+    setState(() {
+      _loadFailed = false;
+      _showLoadingContainer = true;
+    });
+    fetchData();
+  }
+
+  Future<void> fetchData() async {
+    if (_isLoading) return;
+    final generation = _generation;
+    _isLoading = true;
+    _loadFailed = false;
+    dynamic response;
+    try {
+      response = await ReviewRepository().getReviewResponse(widget.id!, page: _page);
+    } catch (e) {
+      debugPrint('Reviews load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    _isLoading = false;
+    if (response == null) {
+      _loadFailed = true;
+      if (_page > 1) _page--; // retry asks for the same page again
+    } else {
+      _reviewList.addAll(response.reviews ?? []);
+      _totalData = response.meta?.total ?? _reviewList.length;
+    }
     _isInitial = false;
-    _totalData = reviewResponse.meta!.total!;
     _showLoadingContainer = false;
     setState(() {});
   }
 
   reset() {
+    _generation++;
+    _isLoading = false;
+    _loadFailed = false;
     _reviewList.clear();
     _isInitial = true;
     _totalData = 0;
@@ -83,8 +113,11 @@ class _ProductReviewsState extends State<ProductReviews> {
 
   Future<void> _onRefresh() async {
     reset();
-    fetchData();
+    await fetchData();
   }
+
+  // True while a review is being posted (drives the send-button spinner).
+  bool _isSubmittingReview = false;
 
   onTapReviewSubmit(context) async {
     if (is_logged_in.$ == false) {
@@ -113,8 +146,24 @@ class _ProductReviewsState extends State<ProductReviews> {
       return;
     }
 
-    var reviewSubmitResponse = await ReviewRepository()
-        .getReviewSubmitResponse(widget.id!, _my_rating.toInt(), myReviewText);
+    if (_isSubmittingReview) return;
+    setState(() => _isSubmittingReview = true);
+    dynamic reviewSubmitResponse;
+    try {
+      reviewSubmitResponse = await ReviewRepository().getReviewSubmitResponse(
+          widget.id!, _my_rating.toInt(), myReviewText);
+    } catch (e) {
+      debugPrint('Review submit failed: $e');
+    } finally {
+      if (mounted) setState(() => _isSubmittingReview = false);
+    }
+    if (!mounted) return;
+    if (reviewSubmitResponse == null) {
+      ToastComponent.showDialog(
+          'Could not submit your review. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (reviewSubmitResponse.result == false) {
       ToastComponent.showDialog(reviewSubmitResponse.message!, context,
@@ -240,15 +289,19 @@ class _ProductReviewsState extends State<ProductReviews> {
           },
         ),
       );
-    } else if (_totalData == 0) {
+    } else if (_loadFailed) {
+      return LoadErrorView(
+        centered: true,
+        title: 'Couldn’t load reviews',
+        onRetry: _onRefresh,
+      );
+    } else {
       return Container(
         height: 300,
         child: Center(
             child: Text(AppLocalizations.of(context)!
                 .product_reviews_screen_no_reviews_yet)),
       );
-    } else {
-      return Container(); // should never be happening
     }
   }
 
@@ -270,9 +323,9 @@ class _ProductReviewsState extends State<ProductReviews> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(35),
-                child: FadeInImage.assetNetwork(
+                child: AppNetworkImage(
                   placeholder: 'assets/placeholder.png',
-                  image: AppConfig.BASE_PATH + _reviewList[index].avatar,
+                  image: AppConfig.BASE_PATH + (_reviewList[index].avatar ?? ''),
                   fit: BoxFit.cover,
                 ),
               ),
@@ -289,7 +342,7 @@ class _ProductReviewsState extends State<ProductReviews> {
                       mainAxisSize: MainAxisSize.max,
                       children: [
                         Text(
-                          _reviewList[index].user_name,
+                          _reviewList[index].user_name ?? '',
                           textAlign: TextAlign.left,
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -302,7 +355,7 @@ class _ProductReviewsState extends State<ProductReviews> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4.0),
                           child: Text(
-                            _reviewList[index].time,
+                            _reviewList[index].time ?? '',
                             style: TextStyle(color: MyTheme.medium_grey),
                           ),
                         ),
@@ -320,7 +373,7 @@ class _ProductReviewsState extends State<ProductReviews> {
                   child: RatingBar(
                     itemSize: 12.0,
                     ignoreGestures: true,
-                    initialRating: _reviewList[index].rating,
+                    initialRating: (_reviewList[index].rating ?? 0).toDouble(),
                     direction: Axis.horizontal,
                     allowHalfRating: false,
                     itemCount: 5,
@@ -331,7 +384,7 @@ class _ProductReviewsState extends State<ProductReviews> {
                     ),
                     itemPadding: EdgeInsets.only(right: 1.0),
                     onRatingUpdate: (rating) {
-                      print(rating);
+                      // rating is read when the review is submitted
                     },
                   ),
                 ))
@@ -353,14 +406,14 @@ class _ProductReviewsState extends State<ProductReviews> {
         children: <Widget>[
           Expandable(
             collapsed: Container(
-                height: _reviewList[index].comment.length > 100 ? 32 : 16,
-                child: Text(_reviewList[index].comment,
+                height: (_reviewList[index].comment ?? '').length > 100 ? 32 : 16,
+                child: Text(_reviewList[index].comment ?? '',
                     style: TextStyle(color: MyTheme.font_grey))),
             expanded: Container(
-                child: Text(_reviewList[index].comment,
+                child: Text(_reviewList[index].comment ?? '',
                     style: TextStyle(color: MyTheme.font_grey))),
           ),
-          _reviewList[index].comment.length > 100
+          (_reviewList[index].comment ?? '').length > 100
               ? Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: <Widget>[
@@ -387,7 +440,21 @@ class _ProductReviewsState extends State<ProductReviews> {
     ));
   }
 
-  Container buildLoadingContainer() {
+  Widget buildLoadingContainer() {
+    if (_loadFailed && _reviewList.isNotEmpty) {
+      return Container(
+        width: double.infinity,
+        color: Colors.white,
+        child: Center(
+          child: TextButton.icon(
+            onPressed: _loadMore,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Couldn’t load more · Try again'),
+            style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
+          ),
+        ),
+      );
+    }
     return Container(
       height: _showLoadingContainer ? 36 : 0,
       width: double.infinity,
@@ -463,9 +530,11 @@ class _ProductReviewsState extends State<ProductReviews> {
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: GestureDetector(
-                onTap: () {
-                  onTapReviewSubmit(context);
-                },
+                onTap: _isSubmittingReview
+                    ? null
+                    : () {
+                        onTapReviewSubmit(context);
+                      },
                 child: Container(
                   width: 40,
                   height: 40,
@@ -478,11 +547,13 @@ class _ProductReviewsState extends State<ProductReviews> {
                     //shape: BoxShape.rectangle,
                   ),
                   child: Center(
-                    child: Icon(
-                      Icons.send,
-                      color: Colors.white,
-                      size: 16,
-                    ),
+                    child: _isSubmittingReview
+                        ? const ButtonLoader(size: 16, strokeWidth: 2)
+                        : Icon(
+                            Icons.send,
+                            color: Colors.white,
+                            size: 16,
+                          ),
                   ),
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/screens/product_details.dart';
@@ -50,15 +51,15 @@ class _MiniProductCardState extends State<MiniProductCard> {
                   child: ClipRRect(
                       borderRadius: BorderRadius.vertical(
                           top: Radius.circular(16), bottom: Radius.zero),
-                      child: FadeInImage.assetNetwork(
+                      child: AppNetworkImage(
                         placeholder: 'assets/placeholder.png',
-                        image: AppConfig.BASE_PATH + widget.image!,
+                        image: AppConfig.BASE_PATH + (widget.image ?? ''),
                         fit: BoxFit.cover,
                       ))),
               Padding(
                 padding: EdgeInsets.fromLTRB(8, 4, 8, 0),
                 child: Text(
-                  widget.name!,
+                  (widget.name ?? ''),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 2,
                   style: TextStyle(
@@ -71,7 +72,7 @@ class _MiniProductCardState extends State<MiniProductCard> {
               Padding(
                 padding: EdgeInsets.fromLTRB(8, 0, 8, 0),
                 child: Text(
-                  widget.main_price!,
+                  (widget.main_price ?? ''),
                   textAlign: TextAlign.left,
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
@@ -81,11 +82,11 @@ class _MiniProductCardState extends State<MiniProductCard> {
                       fontWeight: FontWeight.w600),
                 ),
               ),
-              widget.has_discount!
+              (widget.has_discount ?? false)
                   ? Padding(
                       padding: EdgeInsets.fromLTRB(8, 0, 8, 0),
                       child: Text(
-                        widget.stroked_price!,
+                        (widget.stroked_price ?? ''),
                         textAlign: TextAlign.left,
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,

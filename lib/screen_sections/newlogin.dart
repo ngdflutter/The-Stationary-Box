@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
-import 'package:active_ecommerce_flutter/repositories/signupotp_repository.dart';
+import 'package:active_ecommerce_flutter/helpers/auth_helper.dart';
 import 'package:active_ecommerce_flutter/screen_sections/newregisterpage.dart';
+import 'package:active_ecommerce_flutter/screens/main.dart';
+import 'package:active_ecommerce_flutter/services/firebase_otp_service.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
@@ -9,43 +13,80 @@ import 'package:responsive_sizer/responsive_sizer.dart';
 import 'newotpscreen.dart';
 
 class NewLogin extends StatefulWidget {
+  /// Tests pass a fake; the app uses the real Firebase service.
+  final FirebaseOtpService? otpService;
+
+  NewLogin({Key? key, this.otpService}) : super(key: key);
+
   @override
   _NewLoginState createState() => _NewLoginState();
 }
 
 class _NewLoginState extends State<NewLogin> {
+  // Stops the spinner if Firebase never answers a send request.
+  Timer? _sendTimeout;
+
+  @override
+  void dispose() {
+    _sendTimeout?.cancel();
+    super.dispose();
+  }
+
   final _formKey = GlobalKey<FormState>();
   TextEditingController mobileController = TextEditingController();
   String? mobile;
   bool _isLoading = false;
+  late final FirebaseOtpService _otpService =
+      widget.otpService ?? FirebaseOtpService();
 
   onPresslogin(String mobile) async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
-    try {
-      var loginotpResponse =
-          await SignupOtpRepository().getverifyloginotpResponse(mobile);
-      if (!mounted) return;
 
-      if (loginotpResponse.success == false) {
-        ToastComponent.showDialog(loginotpResponse.message!, context);
-      } else {
-        ToastComponent.showDialog(loginotpResponse.message!, context);
-        int intValue = loginotpResponse.userId!;
-        String stringValue = intValue.toString();
+    final phone = '+91' + mobile;
 
+    // Firebase normally answers within seconds. If it never calls back
+    // (e.g. the security check page was left open), stop the spinner so the
+    // button isn't stuck forever.
+    _sendTimeout?.cancel();
+    _sendTimeout = Timer(const Duration(seconds: 60), () {
+      if (!mounted || !_isLoading) return;
+      setState(() => _isLoading = false);
+      ToastComponent.showDialog(
+          'Could not send the OTP. Please check your connection and try '
+          'again.',
+          context);
+    });
+
+    await _otpService.sendOtp(
+      phone,
+      onCodeSent: () {
+        _sendTimeout?.cancel();
+        if (!mounted) return;
+        setState(() => _isLoading = false);
         Navigator.push(context, MaterialPageRoute(builder: (context) {
-          return NewOtpScreen(userid: stringValue);
+          return NewOtpScreen(otpService: _otpService, phone: phone);
         }));
-      }
-    } catch (_) {
-      if (mounted) {
-        ToastComponent.showDialog(
-            'Could not send the verification code. Please try again.', context);
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+      },
+      onError: (message) {
+        _sendTimeout?.cancel();
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        ToastComponent.showDialog(message, context);
+      },
+      onAutoVerified: (backendResult) async {
+        _sendTimeout?.cancel();
+        // Android instant verification: the OS read the code automatically.
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        if (backendResult != null &&
+            AuthHelper().setUserDataFromMap(backendResult)) {
+          // Clear Sign in + OTP from the stack so back can't return there.
+          Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => Main()), (route) => false);
+        }
+      },
+    );
   }
 
   @override
@@ -57,7 +98,8 @@ class _NewLoginState extends State<NewLogin> {
         body: SingleChildScrollView(
           child: Column(
             children: [
-              const AuthHeader(
+              AuthHeader(
+                  compact: MediaQuery.viewInsetsOf(context).bottom > 0,
                   title: 'Welcome back',
                   subtitle: 'Sign in to continue shopping stationery'),
               Padding(
@@ -80,11 +122,13 @@ class _NewLoginState extends State<NewLogin> {
                         keyboardType: TextInputType.phone,
                         maxLength: 10,
                         validator: (val) {
-                          if (val == null || val.isEmpty) return 'Enter mobile number';
-                          if (val.length != 10) return 'Enter a valid 10-digit number';
+                          if (val == null || val.isEmpty)
+                            return 'Enter mobile number';
+                          if (val.length != 10)
+                            return 'Enter a valid 10-digit number';
                           return null;
                         },
-                        ),
+                      ),
                       SizedBox(height: 2.5.h),
                       AuthPrimaryButton(
                         label: 'Continue',
@@ -99,8 +143,10 @@ class _NewLoginState extends State<NewLogin> {
                       SizedBox(height: 1.5.h),
                       AuthSecondaryButton(
                         label: 'Create a new account',
-                        onTap: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => NewRegisterpage())),
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => NewRegisterpage())),
                       ),
                       SizedBox(height: 4.h),
                       Center(

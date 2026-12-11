@@ -1,6 +1,6 @@
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/data_model/business_setting_response.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'package:active_ecommerce_flutter/data_model/brand_response.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 

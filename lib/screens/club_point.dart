@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/app_config.dart';
@@ -9,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 
 
 class Clubpoint extends StatefulWidget {
@@ -26,39 +28,74 @@ class _ClubpointState extends State<Clubpoint> {
   int _totalData = 0;
   bool _showLoadingContainer = false;
 
+  // Load state: a request in flight, the last one failed, and a generation
+  // number so a response that arrives after a refresh is dropped.
+  bool _isLoading = false;
+  bool _loadFailed = false;
+  int _generation = 0;
+
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
 
     fetchData();
 
+    // Load the next page a little before the end of the list.
     _xcrollController.addListener(() {
-      //print("position: " + _xcrollController.position.pixels.toString());
-      //print("max: " + _xcrollController.position.maxScrollExtent.toString());
-
-      if (_xcrollController.position.pixels ==
-          _xcrollController.position.maxScrollExtent) {
-        setState(() {
-          _page++;
-        });
-        _showLoadingContainer = true;
-        fetchData();
-      }
+      if (!_xcrollController.hasClients) return;
+      final position = _xcrollController.position;
+      if (position.pixels < position.maxScrollExtent - 350) return;
+      if (_loadFailed || _isInitial) return;
+      _loadMore();
     });
   }
 
-  fetchData() async {
-    var clubpointResponse =
-        await ClubpointRepository().getClubPointListResponse(page: _page);
-    _list.addAll(clubpointResponse.clubpoints!);
+  @override
+  void dispose() {
+    _xcrollController.dispose();
+    super.dispose();
+  }
+
+  void _loadMore() {
+    if (_isLoading || _list.length >= _totalData) return;
+    _page++;
+    setState(() {
+      _loadFailed = false;
+      _showLoadingContainer = true;
+    });
+    fetchData();
+  }
+
+  Future<void> fetchData() async {
+    if (_isLoading) return;
+    final generation = _generation;
+    _isLoading = true;
+    _loadFailed = false;
+    dynamic clubpointResponse;
+    try {
+      clubpointResponse =
+          await ClubpointRepository().getClubPointListResponse(page: _page);
+    } catch (e) {
+      debugPrint('Club points load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    _isLoading = false;
+    if (clubpointResponse == null) {
+      _loadFailed = true;
+      if (_page > 1) _page--; // retry asks for the same page again
+    } else {
+      _list.addAll(clubpointResponse.clubpoints ?? []);
+      _totalData = clubpointResponse.meta?.total ?? _list.length;
+    }
     _isInitial = false;
-    _totalData = clubpointResponse.meta!.total!;
     _showLoadingContainer = false;
     setState(() {});
   }
 
   reset() {
+    _generation++;
+    _isLoading = false;
+    _loadFailed = false;
     _list.clear();
     _converted_ids.clear();
     _isInitial = true;
@@ -70,18 +107,37 @@ class _ClubpointState extends State<Clubpoint> {
 
   Future<void> _onRefresh() async {
     reset();
-    fetchData();
+    await fetchData();
   }
 
-  onPressConvert(item_id,_convertedSnackbar) async{
+  // Id of the club point entry being converted (drives its button spinner).
+  dynamic _convertingId;
 
-    var clubpointToWalletResponse =
-    await ClubpointRepository().getClubpointToWalletResponse(
-      item_id
-    );
+  onPressConvert(item_id,_convertedSnackbar) async{
+    if (_convertingId != null) return;
+    setState(() => _convertingId = item_id);
+
+    dynamic clubpointToWalletResponse;
+    try {
+      clubpointToWalletResponse =
+          await ClubpointRepository().getClubpointToWalletResponse(item_id);
+    } catch (e) {
+      debugPrint('Club point convert failed: $e');
+    } finally {
+      if (mounted) setState(() => _convertingId = null);
+    }
+    if (!mounted) return;
+    if (clubpointToWalletResponse == null) {
+      ToastComponent.showDialog(
+          'Could not convert the points. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (clubpointToWalletResponse.result == false) {
-      ToastComponent.showDialog(clubpointToWalletResponse.message!, context,
+      ToastComponent.showDialog(
+          clubpointToWalletResponse.message ?? 'Could not convert the points.',
+          context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
     } else {
       /*ToastComponent.showDialog(clubpointToWalletResponse.message, context,
@@ -162,7 +218,21 @@ class _ClubpointState extends State<Clubpoint> {
     );
   }
 
-  Container buildLoadingContainer() {
+  Widget buildLoadingContainer() {
+    if (_loadFailed && _list.isNotEmpty) {
+      return Container(
+        width: double.infinity,
+        color: Colors.white,
+        child: Center(
+          child: TextButton.icon(
+            onPressed: _loadMore,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Couldn’t load more · Try again'),
+            style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
+          ),
+        ),
+      );
+    }
     return Container(
       height: _showLoadingContainer ? 36 : 0,
       width: double.infinity,
@@ -212,15 +282,19 @@ backgroundColor: Colors.white,
           },
         ),
       );
-    } else if (_totalData == 0) {
+    } else if (_loadFailed) {
+      return LoadErrorView(
+        centered: true,
+        title: 'Couldn’t load your points',
+        onRetry: _onRefresh,
+      );
+    } else {
       return EmptyState(
         centered: true,
         icon: Icons.stars_outlined,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Earn points with your purchases and activities.',
       );
-    } else {
-      return Container(); // should never be happening
     }
   }
 
@@ -243,7 +317,7 @@ backgroundColor: Colors.white,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _list[index].date,
+                      (_list[index].date ?? '').toString(),
                       style: TextStyle(
                         color: MyTheme.dark_grey,
                       ),
@@ -291,13 +365,20 @@ backgroundColor: Colors.white,
                       width: 80,
                       child: MaterialButton(
                         color: MyTheme.accent_color,
-                        child: Text(
-                          AppLocalizations.of(context)!.club_point_screen_convert,
-                          style: TextStyle(color: Colors.white),
+                        disabledColor: MyTheme.accent_color.withOpacity(.85),
+                        child: LoadingSwap(
+                          loading: _convertingId == _list[index].id,
+                          size: 14,
+                          child: Text(
+                            AppLocalizations.of(context)!.club_point_screen_convert,
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
-                        onPressed: () {
-                          onPressConvert(_list[index].id,_convertedSnackbar);
-                        },
+                        onPressed: _convertingId != null
+                            ? null
+                            : () {
+                                onPressConvert(_list[index].id,_convertedSnackbar);
+                              },
                       ),
                     ),
                   ],

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:active_ecommerce_flutter/screen_sections/newlogin.dart';
 import 'package:active_ecommerce_flutter/screen_sections/newregisterpage.dart';
 import 'package:flutter/cupertino.dart';
@@ -53,26 +55,43 @@ class _ProfileState extends State<Profile> {
   }
 
   Future<void> _onPageRefresh() async {
+    if (is_logged_in.$ != true) return;
     reset();
-    fetchAll();
+    await fetchAll();
   }
 
   onPopped(value) async {
+    if (!mounted || is_logged_in.$ != true) return;
     reset();
     fetchAll();
   }
 
-  fetchAll() {
-    fetchCounters();
-  }
+  Future<void> fetchAll() => fetchCounters();
 
-  fetchCounters() async {
-    var profileCountersResponse =
-        await ProfileRepository().getProfileCountersResponse();
+  int _countersGeneration = 0;
 
-    _cartCounter = profileCountersResponse.cart_item_count!;
-    _wishlistCounter = profileCountersResponse.wishlist_item_count!;
-    _orderCounter = profileCountersResponse.order_count!;
+  Future<void> fetchCounters() async {
+    final generation = _countersGeneration;
+    dynamic profileCountersResponse;
+    try {
+      profileCountersResponse =
+          await ProfileRepository().getProfileCountersResponse();
+    } catch (e) {
+      debugPrint('Profile counters load failed: $e');
+    }
+    if (!mounted || generation != _countersGeneration) return;
+    if (profileCountersResponse == null) {
+      // Show a dash instead of "..." forever; pull down to try again.
+      _cartCounterString = "-";
+      _wishlistCounterString = "-";
+      _orderCounterString = "-";
+      setState(() {});
+      return;
+    }
+
+    _cartCounter = profileCountersResponse.cart_item_count ?? 0;
+    _wishlistCounter = profileCountersResponse.wishlist_item_count ?? 0;
+    _orderCounter = profileCountersResponse.order_count ?? 0;
 
     _cartCounterString =
         counterText(_cartCounter.toString(), default_length: 2);
@@ -113,6 +132,7 @@ class _ProfileState extends State<Profile> {
   }
 
   reset() {
+    _countersGeneration++;
     _cartCounter = 0;
     _cartCounterString = "...";
     _wishlistCounter = 0;
@@ -138,88 +158,7 @@ class _ProfileState extends State<Profile> {
 
   buildBody(context) {
     if (is_logged_in.$ == false) {
-      return Container(
-          child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          GestureDetector(
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) {
-                return NewLogin();
-              }));
-            },
-            child: Container(
-              margin: EdgeInsets.only(left: 20, top: 20, right: 10),
-              height: 50,
-              width: MediaQuery.of(context).size.width - 40,
-              decoration: BoxDecoration(
-                  color: MyTheme.accent_color,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Color(0xA3000000),
-                        spreadRadius: 1,
-                        blurRadius: 8,
-                        offset: Offset(4, 4)),
-                    BoxShadow(
-                        color: Colors.white,
-                        spreadRadius: 2,
-                        blurRadius: 8,
-                        offset: Offset(-4, -4)),
-                  ]),
-              child: Center(
-                child: Text(
-                  'Log In here',
-                  style: TextStyle(
-                      letterSpacing: 1.5,
-                      fontSize: 18,
-                      color: Colors.white,
-                      fontFamily: 'Poppins',
-                      fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-          ),
-          GestureDetector(
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) {
-                return NewRegisterpage();
-              }));
-            },
-            child: Container(
-              margin: EdgeInsets.only(left: 20, top: 20, right: 10),
-              height: 50,
-              width: MediaQuery.of(context).size.width - 40,
-              decoration: BoxDecoration(
-                  color: MyTheme.accent_color,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Color(0xA3000000),
-                        spreadRadius: 1,
-                        blurRadius: 8,
-                        offset: Offset(4, 4)),
-                    BoxShadow(
-                        color: Colors.white,
-                        spreadRadius: 2,
-                        blurRadius: 8,
-                        offset: Offset(-4, -4)),
-                  ]),
-              child: Center(
-                child: Text(
-                  'No account yet?Create one',
-                  style: TextStyle(
-                      letterSpacing: 1.5,
-                      fontSize: 18,
-                      color: Colors.white,
-                      fontFamily: 'Poppins',
-                      fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ));
+      return buildLoggedOutView(context);
     } else {
       return RefreshIndicator(
         color: MyTheme.accent_color,
@@ -251,6 +190,160 @@ class _ProfileState extends State<Profile> {
         ),
       );
     }
+  }
+
+  Widget buildLoggedOutView(BuildContext context) {
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: MediaQuery.of(context).size.height -
+              kToolbarHeight -
+              MediaQuery.of(context).padding.top,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Brand mark: same circular logo card as the splash screen.
+              Center(
+                child: Builder(builder: (context) {
+                  final logoSize = math.min(
+                      MediaQuery.of(context).size.width * 0.5, 210.0);
+                  return Container(
+                    width: logoSize,
+                    height: logoSize,
+                    padding: EdgeInsets.all(logoSize * 0.06),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: MyTheme.accent_color.withOpacity(.12),
+                          blurRadius: 32,
+                          spreadRadius: 2,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: Image.asset(
+                      'assets/app_logo_new.png',
+                      fit: BoxFit.contain,
+                      cacheWidth: (logoSize *
+                              MediaQuery.of(context).devicePixelRatio)
+                          .round(),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 28),
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xffee7b22),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Sign in to track your orders, save your\nwishlist and check out faster.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: MyTheme.medium_grey,
+                  fontSize: 14,
+                  height: 1.5,
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              const SizedBox(height: 40),
+              _authPrimaryButton(
+                label: 'Log In',
+                onTap: () {
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (context) {
+                    return NewLogin();
+                  }));
+                },
+              ),
+              const SizedBox(height: 16),
+              _authSecondaryButton(
+                label: 'Create an account',
+                onTap: () {
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (context) {
+                    return NewRegisterpage();
+                  }));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _authPrimaryButton(
+      {required String label, required VoidCallback onTap}) {
+    return Material(
+      color: MyTheme.accent_color,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 2,
+      shadowColor: MyTheme.accent_color.withOpacity(.4),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          height: 54,
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: const TextStyle(
+              letterSpacing: .5,
+              fontSize: 16,
+              color: Colors.white,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _authSecondaryButton(
+      {required String label, required VoidCallback onTap}) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          height: 54,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: MyTheme.accent_color, width: 1.4),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              letterSpacing: .5,
+              fontSize: 16,
+              color: MyTheme.accent_color,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   buildHorizontalMenu() {

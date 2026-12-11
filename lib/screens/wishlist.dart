@@ -1,3 +1,5 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
@@ -9,6 +11,7 @@ import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Wishlist extends StatefulWidget {
@@ -38,35 +41,77 @@ class _WishlistState extends State<Wishlist> {
     super.dispose();
   }
 
-  fetchWishlistItems() async {
-    var wishlistResponse = await WishListRepository().getUserWishlist();
-    _wishlistItems.addAll(wishlistResponse.wishlist_items!);
+  bool _loadFailed = false;
+  int _generation = 0;
+
+  Future<void> fetchWishlistItems() async {
+    final generation = _generation;
+    dynamic wishlistResponse;
+    try {
+      wishlistResponse = await WishListRepository().getUserWishlist();
+    } catch (e) {
+      debugPrint('Wishlist load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    if (wishlistResponse == null) {
+      _loadFailed = true;
+    } else {
+      _wishlistItems.addAll(wishlistResponse.wishlist_items ?? []);
+    }
     _wishlistInit = false;
     setState(() {});
   }
 
   reset() {
+    _generation++;
+    _loadFailed = false;
     _wishlistInit = true;
     _wishlistItems.clear();
     setState(() {});
   }
 
   Future<void> _onPageRefresh() async {
+    if (is_logged_in.$ != true) return;
     reset();
-    fetchWishlistItems();
+    await fetchWishlistItems();
   }
 
+  // Id of the wishlist item being removed, so its button can show a spinner.
+  dynamic _removingWishlistId;
+
   Future<void> _onPressRemove(index) async {
+    if (_removingWishlistId != null) return;
     var wishlist_id = _wishlistItems[index].id;
-    _wishlistItems.removeAt(index);
-    setState(() {});
+    setState(() => _removingWishlistId = wishlist_id);
 
-    var wishlistDeleteResponse =
-        await WishListRepository().delete(wishlist_id: wishlist_id);
+    dynamic wishlistDeleteResponse;
+    try {
+      wishlistDeleteResponse =
+          await WishListRepository().delete(wishlist_id: wishlist_id);
+    } catch (e) {
+      debugPrint('Wishlist remove failed: $e');
+    } finally {
+      if (mounted) setState(() => _removingWishlistId = null);
+    }
+    if (!mounted) return;
 
+    if (wishlistDeleteResponse == null) {
+      ToastComponent.showDialog(
+          'Could not remove the item. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
+
+    // Remove from the list only once the server confirmed it.
     if (wishlistDeleteResponse.result == true) {
-      ToastComponent.showDialog(wishlistDeleteResponse.message!, context,
+      setState(() =>
+          _wishlistItems.removeWhere((item) => item.id == wishlist_id));
+      ToastComponent.showDialog(
+          wishlistDeleteResponse.message ?? 'Removed from wishlist', context,
           gravity: ToastGravity.TOP, duration: Toast.LENGTH_SHORT);
+    } else if (wishlistDeleteResponse.message != null) {
+      ToastComponent.showDialog(wishlistDeleteResponse.message!, context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
     }
   }
 
@@ -144,6 +189,15 @@ class _WishlistState extends State<Wishlist> {
           ),
         ),
       );
+    } else if (_loadFailed) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: LoadErrorView(
+          centered: true,
+          title: 'Couldn’t load your wishlist',
+          onRetry: _onPageRefresh,
+        ),
+      );
     } else {
       return SliverFillRemaining(
         hasScrollBody: false,
@@ -163,7 +217,7 @@ class _WishlistState extends State<Wishlist> {
       onTap: () {
         Navigator.push(context, MaterialPageRoute(builder: (context) {
           return ProductDetails(
-            id: _wishlistItems[index].product.id,
+            id: _wishlistItems[index].product?.id,
           );
         }));
       },
@@ -190,10 +244,10 @@ class _WishlistState extends State<Wishlist> {
                 height: 25.w,
                 color: const Color(0xfff5f7fc),
                 padding: EdgeInsets.all(1.5.w),
-                child: FadeInImage.assetNetwork(
+                child: AppNetworkImage(
                   placeholder: 'assets/placeholder.png',
                   image: AppConfig.BASE_PATH +
-                      _wishlistItems[index].product.thumbnail_image,
+                      (_wishlistItems[index].product?.thumbnail_image ?? ""),
                   fit: BoxFit.contain,
                   imageErrorBuilder: (_, __, ___) => Icon(
                     Icons.inventory_2_outlined,
@@ -210,7 +264,7 @@ class _WishlistState extends State<Wishlist> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    _wishlistItems[index].product.name ?? '',
+                    _wishlistItems[index].product?.name ?? '',
                     overflow: TextOverflow.ellipsis,
                     maxLines: 2,
                     style: TextStyle(
@@ -222,7 +276,7 @@ class _WishlistState extends State<Wishlist> {
                   ),
                   SizedBox(height: 1.h),
                   Text(
-                    _wishlistItems[index].product.base_price ?? '',
+                    _wishlistItems[index].product?.base_price ?? '',
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     style: TextStyle(
@@ -241,9 +295,13 @@ class _WishlistState extends State<Wishlist> {
               child: IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: AppLocalizations.of(context)!.cart_screen_sure_remove_item,
-                icon: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xffd64545)),
-                onPressed: () => _onPressRemove(index),
+                icon: _removingWishlistId == _wishlistItems[index].id
+                    ? const ButtonLoader(color: Color(0xffd64545), size: 18)
+                    : const Icon(Icons.delete_outline_rounded,
+                        color: Color(0xffd64545)),
+                onPressed: _removingWishlistId != null
+                    ? null
+                    : () => _onPressRemove(index),
               ),
             ),
           ],

@@ -1,6 +1,6 @@
 import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/data_model/profile_image_update_response.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'dart:convert';
 
 import 'package:active_ecommerce_flutter/data_model/profile_counters_response.dart';
@@ -48,7 +48,6 @@ class ProfileRepository {
     final response = await http.post(url,
         headers: {"Content-Type": "application/json", "Authorization": "Bearer ${access_token.$}","App-Language": app_language.$,},body: post_body );
 
-    print(response.body.toString());
     return deviceTokenUpdateResponseFromJson(response.body);
   }
 
@@ -74,7 +73,6 @@ class ProfileRepository {
     final response = await http.post(url,
         headers: {"Content-Type": "application/json", "Authorization": "Bearer ${access_token.$}","App-Language": app_language.$,},body: post_body );
 
-    print(response.body.toString());
     return phoneEmailAvailabilityResponseFromJson(response.body);
   }
 

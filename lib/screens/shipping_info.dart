@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
 import 'package:active_ecommerce_flutter/screens/checkout.dart';
 
 import 'package:flutter/gestures.dart';
@@ -55,20 +56,24 @@ class _ShippingInfoState extends State<ShippingInfo> {
     }
   }
 
-  fetchAll() {
+  Future<void> fetchAll() async {
     if (is_logged_in.$ == true) {
-      fetchShippingAddressList();
+      await fetchShippingAddressList();
     }
-    setState(() {});
   }
 
-  fetchShippingAddressList() async {
+  /// Loads the saved addresses. Pass [quiet] to keep the current list on
+  /// screen while it reloads (pull to refresh, coming back from Address).
+  Future<void> fetchShippingAddressList({bool quiet = false}) async {
     if (!mounted) return;
+    final previousSelection = _seleted_shipping_address;
     setState(() {
-      _isInitial = true;
       _addressLoadError = null;
-      _shippingAddressList.clear();
-      _seleted_shipping_address = 0;
+      if (!quiet || _shippingAddressList.isEmpty) {
+        _isInitial = true;
+        _shippingAddressList.clear();
+        _seleted_shipping_address = 0;
+      }
     });
 
     try {
@@ -77,12 +82,19 @@ class _ShippingInfoState extends State<ShippingInfo> {
       if (!mounted) return;
 
       _shippingAddressList = addresses;
+      _seleted_shipping_address = 0;
       if (_shippingAddressList.isNotEmpty) {
-        _seleted_shipping_address = _shippingAddressList.first.id ?? 0;
-        for (final address in _shippingAddressList) {
-          if (address.set_default == 1) {
-            _seleted_shipping_address = address.id ?? 0;
-            break;
+        // Keep the user's choice if that address still exists.
+        if (previousSelection != 0 &&
+            _shippingAddressList.any((a) => a.id == previousSelection)) {
+          _seleted_shipping_address = previousSelection;
+        } else {
+          _seleted_shipping_address = _shippingAddressList.first.id ?? 0;
+          for (final address in _shippingAddressList) {
+            if (address.set_default == 1) {
+              _seleted_shipping_address = address.id ?? 0;
+              break;
+            }
           }
         }
       }
@@ -96,8 +108,16 @@ class _ShippingInfoState extends State<ShippingInfo> {
       if (!mounted) return;
       setState(() {
         _isInitial = false;
-        _addressLoadError = 'Unable to load your saved addresses.';
+        // With addresses already showing, a failed refresh is just a toast.
+        if (_shippingAddressList.isEmpty) {
+          _addressLoadError = 'Unable to load your saved addresses.';
+        }
       });
+      if (_shippingAddressList.isNotEmpty) {
+        ToastComponent.showDialog(
+            'Could not refresh your addresses. Please try again.', context,
+            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      }
     }
   }
 
@@ -127,15 +147,14 @@ class _ShippingInfoState extends State<ShippingInfo> {
   }
 
   Future<void> _onRefresh() async {
-    reset();
-    if (is_logged_in.$ == true) {
-      fetchAll();
-    }
+    if (is_logged_in.$ != true || _isProceeding) return;
+    await fetchShippingAddressList(quiet: true);
   }
 
   onPopped(value) async {
-    reset();
-    fetchAll();
+    if (is_logged_in.$ == true) {
+      await fetchShippingAddressList(quiet: true);
+    }
   }
 
   afterAddingAnAddress() {
@@ -149,6 +168,8 @@ class _ShippingInfoState extends State<ShippingInfo> {
     getSetShippingCost();
   }
 
+  bool _isProceeding = false;
+
   Future<void> onPressProceed(BuildContext context) async {
     if (_seleted_shipping_address == 0) {
       ToastComponent.showDialog(
@@ -160,10 +181,13 @@ class _ShippingInfoState extends State<ShippingInfo> {
       return;
     }
 
+    if (_isProceeding) return;
+    setState(() => _isProceeding = true);
     try {
       final addressUpdateInCartResponse = await AddressRepository()
           .getAddressUpdateInCartResponse(_seleted_shipping_address);
       if (!mounted) return;
+      setState(() => _isProceeding = false);
 
       if (addressUpdateInCartResponse.result != true) {
         ToastComponent.showDialog(
@@ -186,6 +210,7 @@ class _ShippingInfoState extends State<ShippingInfo> {
     } catch (error, stackTrace) {
       debugPrint('Address update request failed: $error\n$stackTrace');
       if (!mounted) return;
+      setState(() => _isProceeding = false);
       ToastComponent.showDialog(
           'Could not continue. Please try again.', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
@@ -572,15 +597,18 @@ class _ShippingInfoState extends State<ShippingInfo> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: MyTheme.accent_color,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor:
-                      MyTheme.accent_color.withOpacity(.28),
+                  disabledBackgroundColor: _isProceeding
+                      ? MyTheme.accent_color.withOpacity(.85)
+                      : MyTheme.accent_color.withOpacity(.28),
                   disabledForegroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                   elevation: 2,
                 ),
-                onPressed: _isInitial || _seleted_shipping_address == 0
+                onPressed: _isInitial ||
+                        _seleted_shipping_address == 0 ||
+                        _isProceeding
                     ? null
                     : () => onPressProceed(context),
                 label: Text(
@@ -590,7 +618,9 @@ class _ShippingInfoState extends State<ShippingInfo> {
                   style:
                       TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w600),
                 ),
-                icon: const Icon(Icons.arrow_forward_rounded),
+                icon: _isProceeding
+                    ? const ButtonLoader(size: 18)
+                    : const Icon(Icons.arrow_forward_rounded),
               ),
             ),
           ],

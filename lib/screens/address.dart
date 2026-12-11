@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
 import 'package:active_ecommerce_flutter/screens/checkout.dart';
 
 import 'package:flutter/gestures.dart';
@@ -83,7 +84,6 @@ class _AddressState extends State<Address> {
   }
 
   fetchShippingAddressList() async {
-    print("enter fetchShippingAddressList");
     if (!mounted) return;
     setState(() {
       _isInitial = true;
@@ -187,9 +187,33 @@ class _AddressState extends State<Address> {
     fetchAll();
   }
 
+  // Busy states so the address actions can show a spinner and ignore
+  // repeated taps while their request is running.
+  int? _switchingAddressIndex;
+  dynamic _deletingAddressId;
+  bool _isUpdatingAddress = false;
+
   onAddressSwitch(index) async {
-    var addressMakeDefaultResponse = await AddressRepository()
-        .getAddressMakeDefaultResponse(_default_shipping_address);
+    if (_switchingAddressIndex != null) return;
+    setState(() => _switchingAddressIndex = index);
+    dynamic addressMakeDefaultResponse;
+    try {
+      // Send the id of the address that was tapped. (This used to send the
+      // current default's id, so the server's default never changed.)
+      addressMakeDefaultResponse = await AddressRepository()
+          .getAddressMakeDefaultResponse(_shippingAddressList[index].id);
+    } catch (e) {
+      debugPrint('Make default address failed: $e');
+    } finally {
+      if (mounted) setState(() => _switchingAddressIndex = null);
+    }
+    if (!mounted) return;
+    if (addressMakeDefaultResponse == null) {
+      ToastComponent.showDialog(
+          'Could not set the default address. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (addressMakeDefaultResponse.result == false) {
       ToastComponent.showDialog(addressMakeDefaultResponse.message!, context,
@@ -299,8 +323,24 @@ class _AddressState extends State<Address> {
   }
 
   confirmDelete(id) async {
-    var addressDeleteResponse =
-        await AddressRepository().getAddressDeleteResponse(id);
+    if (_deletingAddressId != null) return;
+    setState(() => _deletingAddressId = id);
+    dynamic addressDeleteResponse;
+    try {
+      addressDeleteResponse =
+          await AddressRepository().getAddressDeleteResponse(id);
+    } catch (e) {
+      debugPrint('Delete address failed: $e');
+    } finally {
+      if (mounted) setState(() => _deletingAddressId = null);
+    }
+    if (!mounted) return;
+    if (addressDeleteResponse == null) {
+      ToastComponent.showDialog(
+          'Could not delete the address. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (addressDeleteResponse.result == false) {
       ToastComponent.showDialog(addressDeleteResponse.message!, context,
@@ -321,8 +361,6 @@ class _AddressState extends State<Address> {
     var postal_code = _postalCodeController.text.toString();
     var phone = _phoneController.text.toString();
     var gst_no = _gstnoController.text.toString();
-    print(postal_code.length);
-    print(phone);
     if (address == "") {
       ToastComponent.showDialog(
           AppLocalizations.of(context)!.address_screen_address_warning, context,
@@ -409,7 +447,8 @@ class _AddressState extends State<Address> {
     }
   }
 
-  onAddressUpdate(context, index, id) async {
+  onAddressUpdate(context, index, id, [StateSetter? setModalState]) async {
+    if (_isUpdatingAddress) return;
     var address = _addressControllerListForUpdate[index].text.toString();
     var postal_code = _postalCodeControllerListForUpdate[index].text.toString();
     var phone = _phoneControllerListForUpdate[index].text.toString();
@@ -443,17 +482,36 @@ class _AddressState extends State<Address> {
       return;
     }
 
-    var addressUpdateResponse =
-        await AddressRepository().getAddressUpdateResponse(
-      id: id,
-      address: address,
-      country_id: _selected_country_list_for_update[index].id,
-      state_id: _selected_state_list_for_update[index].id,
-      city_id: _selected_city_list_for_update[index].id,
-      postal_code: postal_code,
-      phone: phone,
-      gst_no: gst_no,
-    );
+    void setUpdating(bool value) {
+      _isUpdatingAddress = value;
+      if (setModalState != null && context.mounted) setModalState(() {});
+    }
+
+    setUpdating(true);
+    dynamic addressUpdateResponse;
+    try {
+      addressUpdateResponse =
+          await AddressRepository().getAddressUpdateResponse(
+        id: id,
+        address: address,
+        country_id: _selected_country_list_for_update[index].id,
+        state_id: _selected_state_list_for_update[index].id,
+        city_id: _selected_city_list_for_update[index].id,
+        postal_code: postal_code,
+        phone: phone,
+        gst_no: gst_no,
+      );
+    } catch (e) {
+      debugPrint('Update address failed: $e');
+    } finally {
+      setUpdating(false);
+    }
+    if (addressUpdateResponse == null) {
+      ToastComponent.showDialog(
+          'Could not update the address. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (addressUpdateResponse.result == false) {
       ToastComponent.showDialog(addressUpdateResponse.message!, context,
@@ -532,6 +590,29 @@ class _AddressState extends State<Address> {
   void _onCityQueryChangedForUpdate(int index, String query) {
     if (_selected_city_list_for_update[index].name != query) {
       _selected_city_list_for_update[index] = City();
+    }
+  }
+
+  // Suggestion lookups never throw: a failed request just shows no results.
+  Future<List<Country>> _loadCountries(String name) async {
+    try {
+      final response = await AddressRepository().getCountryList(name: name);
+      return response.countries ?? <Country>[];
+    } catch (error) {
+      debugPrint('Country list request failed: $error');
+      return [];
+    }
+  }
+
+  Future<List<City>> _loadCities(int? stateId, String name) async {
+    if (stateId == null || stateId <= 0) return [];
+    try {
+      final response = await AddressRepository()
+          .getCityListByState(state_id: stateId, name: name);
+      return response.cities ?? <City>[];
+    } catch (error) {
+      debugPrint('City list request failed: $error');
+      return [];
     }
   }
 
@@ -799,11 +880,8 @@ class _AddressState extends State<Address> {
                         child: Container(
                           height: 50,
                           child: AsyncAutocomplete(
-                            asyncSuggestions: (name) async {
-                              var countryResponse = await AddressRepository()
-                                  .getCountryList(name: name);
-                              return countryResponse.countries!;
-                            },
+                            asyncSuggestions: (name) =>
+                                _loadCountries(name),
                             controller: _countryController,
                             suggestionBackgroundColor: Colors.white,
                             elevation: 8,
@@ -875,7 +953,6 @@ class _AddressState extends State<Address> {
                             builder: (context, controller, focusNode) {
                               return TextField(
                                 onTap: () {
-                                  print("value====${controller.text}");
                                 },
                                 //autofocus: true,
                                 controller: controller,
@@ -1043,18 +1120,8 @@ class _AddressState extends State<Address> {
                         child: Container(
                           height: 50,
                           child: AsyncAutocomplete(
-                            asyncSuggestions: (name) async {
-                              if (_selected_state == null) {
-                                var cityResponse = await AddressRepository()
-                                    .getCityListByState(); // blank response
-                                return cityResponse.cities!;
-                              }
-                              var cityResponse = await AddressRepository()
-                                  .getCityListByState(
-                                      state_id: _selected_state!.id ?? 0,
-                                      name: name);
-                              return cityResponse.cities!;
-                            },
+                            asyncSuggestions: (name) =>
+                                _loadCities(_selected_state?.id, name),
                             controller: _cityController,
                             suggestionBackgroundColor: Colors.white,
                             elevation: 8,
@@ -1466,11 +1533,8 @@ class _AddressState extends State<Address> {
                         child: Container(
                           height: 50,
                           child: AsyncAutocomplete(
-                            asyncSuggestions: (name) async {
-                              var countryResponse = await AddressRepository()
-                                  .getCountryList(name: name);
-                              return countryResponse.countries!;
-                            },
+                            asyncSuggestions: (name) =>
+                                _loadCountries(name),
                             suggestionBackgroundColor: Colors.white,
                             elevation: 8,
                             maxListHeight: 28.h,
@@ -1712,22 +1776,9 @@ class _AddressState extends State<Address> {
                         child: Container(
                           height: 50,
                           child: AsyncAutocomplete(
-                            asyncSuggestions: (name) async {
-                              if (_selected_state_list_for_update[index] ==
-                                  null) {
-                                var cityResponse = await AddressRepository()
-                                    .getCityListByState(); // blank response
-                                return cityResponse.cities!;
-                              }
-                              var cityResponse = await AddressRepository()
-                                  .getCityListByState(
-                                      state_id:
-                                          _selected_state_list_for_update[index]
-                                                  .id ??
-                                              0,
-                                      name: name);
-                              return cityResponse.cities!;
-                            },
+                            asyncSuggestions: (name) => _loadCities(
+                                _selected_state_list_for_update[index].id,
+                                name),
                             suggestionBackgroundColor: Colors.white,
                             elevation: 8,
                             maxListHeight: 28.h,
@@ -2004,18 +2055,26 @@ class _AddressState extends State<Address> {
                             borderRadius: BorderRadius.circular(8.0),
                             side: BorderSide(
                                 color: MyTheme.light_grey, width: 1.0)),
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .common_update_in_all_capital,
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600),
+                        disabledColor: MyTheme.accent_color.withOpacity(.85),
+                        child: LoadingSwap(
+                          loading: _isUpdatingAddress,
+                          size: 18,
+                          child: Text(
+                            AppLocalizations.of(context)!
+                                .common_update_in_all_capital,
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600),
+                          ),
                         ),
-                        onPressed: () {
-                          onAddressUpdate(
-                              context, index, _shippingAddressList[index].id);
-                        },
+                        onPressed: _isUpdatingAddress
+                            ? null
+                            : () {
+                                onAddressUpdate(context, index,
+                                    _shippingAddressList[index].id,
+                                    setModalState);
+                              },
                       ),
                     )
                   ],
@@ -2195,8 +2254,11 @@ class _AddressState extends State<Address> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(Icons.location_on_outlined,
-                        color: MyTheme.accent_color, size: 7.w),
+                    // Spinner while this address is being made the default.
+                    child: _switchingAddressIndex == index
+                        ? ButtonLoader(color: MyTheme.accent_color, size: 6.w)
+                        : Icon(Icons.location_on_outlined,
+                            color: MyTheme.accent_color, size: 7.w),
                   ),
                   SizedBox(width: 3.w),
                   Expanded(
@@ -2285,9 +2347,13 @@ class _AddressState extends State<Address> {
                     visualDensity: VisualDensity.compact,
                     constraints:
                         const BoxConstraints.tightFor(width: 46, height: 46),
-                    onPressed: () => onPressDelete(address.id),
-                    icon: Icon(Icons.delete_outline_rounded,
-                        color: const Color(0xffd64545), size: 24),
+                    onPressed: _deletingAddressId != null
+                        ? null
+                        : () => onPressDelete(address.id),
+                    icon: _deletingAddressId == address.id
+                        ? const ButtonLoader(color: Color(0xffd64545), size: 20)
+                        : Icon(Icons.delete_outline_rounded,
+                            color: const Color(0xffd64545), size: 24),
                   ),
                 ],
               ),

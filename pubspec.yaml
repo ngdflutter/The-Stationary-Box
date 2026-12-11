@@ -74,14 +74,18 @@ dependencies:
   permission_handler: ^12.0.1
   image_picker: ^1.1.2
   google_sign_in: ^6.2.1
-  firebase_messaging: ^15.0.4
+  # Keep these three in step: firebase_core 3.15.0 shipped native code that
+  # needs firebase_core_platform_interface 6.x but allowed 5.x, which caused
+  # "channel-error, Unable to establish connection on channel" at startup.
+  firebase_core: ^3.15.2
+  firebase_auth: ^5.7.0
+  firebase_messaging: ^15.2.10
   one_context: ^4.0.0
   social_share: ^2.3.1
   photo_view: ^0.15.0
   intl: ^0.20.0
   fluttertoast: ^8.2.6
   flutter_async_autocomplete: ^0.1.1
-  #  firebase_core: ^3.3.0
 
 dev_dependencies:
   flutter_test:
@@ -97,11 +101,19 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^3.0.0
 
+# App icon: built from assets/app_logo_new.png on a white tile.
+# Regenerate with: dart run flutter_launcher_icons
 flutter_launcher_icons:
-  android: "launcher_icon"
+  android: "ic_launcher"
   ios: true
-  image_path: "assets/images/app_icon.jpg"
+  image_path: "assets/app_icon/app_icon.png"
   remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
+  # Android 8+ adaptive icon: logo kept inside the safe zone so circle,
+  # squircle and teardrop masks never cut it off.
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/app_icon/app_icon_foreground.png"
+  min_sdk_android: 23
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

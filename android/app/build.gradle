@@ -43,6 +43,7 @@ android {
         applicationId = "com.thestationerybox"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
+        // Firebase Auth (phone OTP) requires minSdk 23.
         minSdkVersion = flutter.minSdkVersion
         targetSdk = 34
         versionCode = 29
@@ -65,19 +66,9 @@ flutter {
 
 dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
-    //implementation 'com.google.firebase:firebase-messaging:20.1.0'
     implementation 'com.android.support:multidex:1.0.3'
-    // Import the Firebase BoM
-    implementation platform('com.google.firebase:firebase-bom:28.0.1')
-    //implementation "com.google.firebase:firebase-iid"
 
-    // When using the BoM, you don't specify versions in Firebase library dependencies
-
-    // Declare the dependency for the Firebase SDK for Google Analytics
-    implementation 'com.google.firebase:firebase-analytics-ktx'
-
-    // Declare the dependencies for any other desired Firebase products
-    // For example, declare the dependencies for Firebase Authentication and Cloud Firestore
-    implementation 'com.google.firebase:firebase-auth-ktx'
-    implementation 'com.google.firebase:firebase-firestore-ktx'
+    // Firebase native SDK versions are managed by the FlutterFire plugins
+    // (firebase_core / firebase_auth / firebase_messaging) declared in pubspec.yaml,
+    // so no manual Firebase BoM or library dependencies are needed here.
 }

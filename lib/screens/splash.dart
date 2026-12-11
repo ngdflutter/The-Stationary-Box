@@ -1,369 +1,265 @@
-import 'dart:ui';
+import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:active_ecommerce_flutter/app_config.dart';
+import 'package:active_ecommerce_flutter/helpers/home_prefetch.dart';
+import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/screens/main.dart';
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'dart:async';
 import 'package:flutter/services.dart';
-import '../l10n/app_localizations.dart';
-import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class Splash extends StatefulWidget {
   @override
   _SplashState createState() => _SplashState();
 }
 
-class _SplashState extends State<Splash> {
+class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
+  // The splash stays at least long enough for the logo animation, and at most
+  // 3 s; in between it leaves as soon as the Home data has been prefetched.
+  static const Duration _minSplash = Duration(milliseconds: 1500);
+  static const Duration _maxSplash = Duration(seconds: 3);
+  static const Color _brandOrange = Color(0xffee7b22);
 
+  late final AnimationController _controller;
+  late final Animation<double> _logoFade;
+  late final Animation<double> _logoScale;
+  late final Animation<double> _taglineFade;
+  late final Animation<Offset> _taglineSlide;
 
   PackageInfo _packageInfo = PackageInfo(
     appName: AppConfig.app_name,
     packageName: 'Unknown',
-    version: 'Unknown',
-    buildNumber: 'Unknown',
+    version: '',
+    buildNumber: '',
   );
 
   @override
   void initState() {
-    //on Splash Screen hide statusbar
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: [SystemUiOverlay.bottom]);
     super.initState();
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1400));
+    _logoFade = CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.55, curve: Curves.easeOut));
+    _logoScale = Tween<double>(begin: 0.82, end: 1.0).animate(CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.7, curve: Curves.easeOutBack)));
+    _taglineFade = CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.45, 1.0, curve: Curves.easeOut));
+    _taglineSlide = Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero)
+        .animate(CurvedAnimation(
+            parent: _controller,
+            curve: const Interval(0.45, 1.0, curve: Curves.easeOutCubic)));
+    _controller.forward();
+
+    // Start loading Home's data now, while the splash is on screen.
+    HomePrefetch.start();
     _initPackageInfo();
+    _waitThenGo();
+  }
+
+  Future<void> _waitThenGo() async {
+    // Stay at least _minSplash for the logo animation, and leave as soon as the
+    // prefetch is done — but never later than _maxSplash. Whatever happens
+    // (prefetch error, timeout, or anything else), always move on to Main so
+    // the splash can never trap the user.
+    try {
+      await Future.wait([
+        Future<void>.delayed(_minSplash),
+        HomePrefetch.whenDone(),
+      ]).timeout(_maxSplash);
+    } catch (e) {
+      debugPrint('Splash wait finished early: $e');
+    }
+    _goToMain();
   }
 
   @override
   void dispose() {
-    //before going to other screen show statusbar
-    SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual, overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom]);
+    _controller.dispose();
     super.dispose();
   }
 
   Future<void> _initPackageInfo() async {
-    final PackageInfo info = await PackageInfo.fromPlatform();
-    setState(() {
-      _packageInfo = info;
-    });
+    final info = await PackageInfo.fromPlatform();
+    if (!mounted) return;
+    setState(() => _packageInfo = info);
   }
 
-  Future<Widget> loadFromFuture() async {
-
-    // <fetch data from server. ex. login>
-
-    return Future.value( Main());
-
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomSplashScreen(
-      //comment this
-      seconds: 3,
-
-
-      //comment this
-      navigateAfterSeconds: Main(),
-
-
-      //navigateAfterFuture: loadFromFuture(), //uncomment this
-      title: Text(
-        "V " + _packageInfo.version,
-        style: TextStyle(
-            fontWeight: FontWeight.bold, fontSize: 14.0, color: Colors.black),
-      ),
-      useLoader: false,
-      loadingText: Text('',
-        style: TextStyle(
-          fontWeight: FontWeight.w400,
-          fontSize: 13.0,
-          color: Colors.black,
-        ),
-      ),
-      image: Image.asset("assets/splash_screen_logo.png",
-      fit: BoxFit.fill,
-      ),
-      backgroundImage:
-          Image.asset("assets/splash_login_registration_background_image.png"),
-      backgroundColor:  Colors.white,
-      photoSize: 100.0,
-      backgroundPhotoSize: 140.0,
-    );
-  }
-}
-
-class CustomSplashScreen extends StatefulWidget {
-  /// Seconds to navigate after for time based navigation
-   int? seconds;
-
-  /// App title, shown in the middle of screen in case of no image available
-   Text? title;
-
-  /// Page background color
-   Color? backgroundColor;
-
-  /// Style for the laodertext
-   TextStyle? styleTextUnderTheLoader;
-
-  /// The page where you want to navigate if you have chosen time based navigation
-   dynamic navigateAfterSeconds;
-
-  /// Main image size
-   double? photoSize;
-
-   double? backgroundPhotoSize;
-
-  /// Triggered if the user clicks the screen
-   dynamic onClick;
-
-  /// Loader color
-   Color? loaderColor;
-
-  /// Main image mainly used for logos and like that
-   Image? image;
-
-   Image? backgroundImage;
-
-  /// Loading text, default: "Loading"
-   Text? loadingText;
-
-  ///  Background image for the entire screen
-   ImageProvider? imageBackground;
-
-  /// Background gradient for the entire screen
-   Gradient? gradientBackground;
-
-  /// Whether to display a loader or not
-   bool? useLoader;
-
-  /// Custom page route if you have a custom transition you want to play
-   Route? pageRoute;
-
-  /// RouteSettings name for pushing a route with custom name (if left out in MaterialApp route names) to navigator stack (Contribution by Ramis Mustafa)
-   String? routeName;
-
-  /// expects a function that returns a future, when this future is returned it will navigate
-   Future<dynamic>? navigateAfterFuture;
-
-  /// Use one of the provided factory constructors instead of.
-  @protected
-  CustomSplashScreen({
-    this.loaderColor,
-    this.navigateAfterFuture,
-    this.seconds,
-    this.photoSize,
-    this.backgroundPhotoSize,
-    this.pageRoute,
-    this.onClick,
-    this.navigateAfterSeconds,
-    this.title = const Text(''),
-    this.backgroundColor = Colors.white,
-    this.styleTextUnderTheLoader = const TextStyle(
-        fontSize: 18.0, fontWeight: FontWeight.bold, color: Colors.black),
-    this.image,
-    this.backgroundImage,
-    this.loadingText = const Text(""),
-    this.imageBackground,
-    this.gradientBackground,
-    this.useLoader = true,
-    this.routeName,
-  });
-
-  factory CustomSplashScreen.timer(
-          {int? seconds,
-          Color? loaderColor,
-          Color? backgroundColor,
-          double? photoSize,
-          Text? loadingText,
-          Image? image,
-          Route? pageRoute,
-          dynamic onClick,
-          dynamic navigateAfterSeconds,
-          Text? title,
-          TextStyle? styleTextUnderTheLoader,
-          ImageProvider? imageBackground,
-          Gradient? gradientBackground,
-          bool? useLoader,
-          String? routeName}) =>
-      CustomSplashScreen(
-        loaderColor: loaderColor!,
-        seconds: seconds!,
-        photoSize: photoSize!,
-        loadingText: loadingText!,
-        backgroundColor: backgroundColor!,
-        image: image!,
-        pageRoute: pageRoute!,
-        onClick: onClick,
-        navigateAfterSeconds: navigateAfterSeconds,
-        title: title!,
-        styleTextUnderTheLoader: styleTextUnderTheLoader!,
-        imageBackground: imageBackground!,
-        gradientBackground: gradientBackground!,
-        useLoader: useLoader!,
-        routeName: routeName!,
-      );
-
-  factory CustomSplashScreen.network(
-          { Future<dynamic>? navigateAfterFuture,
-          Color? loaderColor,
-          Color? backgroundColor,
-          double? photoSize,
-          double? backgroundPhotoSize,
-          Text? loadingText,
-          Image? image,
-          Route? pageRoute,
-          dynamic onClick,
-          dynamic navigateAfterSeconds,
-          Text? title,
-          TextStyle? styleTextUnderTheLoader,
-          ImageProvider? imageBackground,
-          Gradient? gradientBackground,
-          bool? useLoader,
-          String? routeName}) =>
-      CustomSplashScreen(
-        loaderColor: loaderColor!,
-        navigateAfterFuture: navigateAfterFuture!,
-        photoSize: photoSize!,
-        backgroundPhotoSize: backgroundPhotoSize!,
-        loadingText: loadingText!,
-        backgroundColor: backgroundColor!,
-        image: image!,
-        pageRoute: pageRoute!,
-        onClick: onClick,
-        navigateAfterSeconds: navigateAfterSeconds,
-        title: title!,
-        styleTextUnderTheLoader: styleTextUnderTheLoader!,
-        imageBackground: imageBackground!,
-        gradientBackground: gradientBackground!,
-        useLoader: useLoader!,
-        routeName: routeName!,
-      );
-
-  @override
-  _CustomSplashScreenState createState() => _CustomSplashScreenState();
-}
-
-class _CustomSplashScreenState extends State<CustomSplashScreen> {
-  @override
-  void initState() {
-    super.initState();
-    if (widget.routeName != null &&
-        widget.routeName is String &&
-        "${widget.routeName![0]}" != "/") {
-      throw ArgumentError(
-          "widget.routeName must be a String beginning with forward slash (/)");
-    }
-    if (widget.navigateAfterFuture == null) {
-      Timer(Duration(seconds: widget.seconds!), () {
-        if (widget.navigateAfterSeconds is String) {
-          // It's fairly safe to assume this is using the in-built material
-          // named route component
-          Navigator.of(context)
-              .pushReplacementNamed(widget.navigateAfterSeconds);
-        } else if (widget.navigateAfterSeconds is Widget) {
-          Navigator.of(context).pushReplacement(widget.pageRoute != null
-              ? widget.pageRoute!
-              : MaterialPageRoute(
-                  settings: widget.routeName != null
-                      ? RouteSettings(name: "${widget.routeName}")
-                      : null,
-                  builder: (BuildContext context) =>
-                      widget.navigateAfterSeconds));
-        } else {
-          throw ArgumentError(
-              'widget.navigateAfterSeconds must either be a String or Widget');
-        }
-      });
-    } else {
-      widget.navigateAfterFuture!.then((navigateTo) {
-        if (navigateTo is String) {
-          // It's fairly safe to assume this is using the in-built material
-          // named route component
-          Navigator.of(context).pushReplacementNamed(navigateTo);
-        } else if (navigateTo is Widget) {
-          Navigator.of(context).pushReplacement(widget.pageRoute != null
-              ? widget.pageRoute!
-              : MaterialPageRoute(
-                  settings: widget.routeName != null
-                      ? RouteSettings(name: "${widget.routeName}")
-                      : null,
-                  builder: (BuildContext context) => navigateTo));
-        } else {
-          throw ArgumentError(
-              'widget.navigateAfterFuture must either be a String or Widget');
-        }
-      });
-    }
+  void _goToMain() {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(PageRouteBuilder(
+      transitionDuration: const Duration(milliseconds: 450),
+      pageBuilder: (_, __, ___) => Main(),
+      transitionsBuilder: (_, animation, __, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        body: InkWell(
-          onTap: widget.onClick,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              Container(
-                decoration: BoxDecoration(
-                  image: widget.imageBackground == null
-                      ? null
-                      : DecorationImage(
-                          fit: BoxFit.cover,
-                          image: widget.imageBackground!,
-                        ),
-                  gradient: widget.gradientBackground,
-                  color: widget.backgroundColor,
-                ),
+    final size = MediaQuery.of(context).size;
+    final logoSize = math.min(size.width * 0.62, 280.0);
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Draw edge-to-edge: transparent status bar with dark icons, and a
+      // navigation bar that blends into the bottom of the gradient.
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: MyTheme.soft_accent_color,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Directionality(
+        textDirection:
+            app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          body: Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, MyTheme.soft_accent_color],
               ),
-              Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  CircleAvatar(
-                    backgroundColor: Colors.transparent,
-                    child: Hero(
-                      tag: "backgroundImageInSplash",
-                      child: Container(child: widget.backgroundImage),
-                    ),
-                    radius: widget.backgroundPhotoSize,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 120.0),
-                    child: Container(
-                        width: double.infinity,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 60.0),
-                              child: CircleAvatar(
-                                backgroundColor: Colors.transparent,
-                                child: Hero(
-                                  tag: "splashscreenImage",
-                                  child: Container(child: widget.image),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Soft decorative circles for depth.
+                Positioned(
+                  top: -size.width * 0.35,
+                  right: -size.width * 0.25,
+                  child: _blob(
+                      size.width * 0.8, MyTheme.accent_color.withOpacity(.05)),
+                ),
+                Positioned(
+                  bottom: -size.width * 0.3,
+                  left: -size.width * 0.3,
+                  child:
+                      _blob(size.width * 0.75, _brandOrange.withOpacity(.06)),
+                ),
+                SafeArea(
+                  child: Column(
+                    children: [
+                      const Spacer(flex: 5),
+                      FadeTransition(
+                        opacity: _logoFade,
+                        child: ScaleTransition(
+                          scale: _logoScale,
+                          child: Container(
+                            width: logoSize,
+                            height: logoSize,
+                            padding: EdgeInsets.all(logoSize * 0.06),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: MyTheme.accent_color.withOpacity(.12),
+                                  blurRadius: 40,
+                                  spreadRadius: 4,
+                                  offset: const Offset(0, 16),
                                 ),
-                                radius: widget.photoSize,
+                              ],
+                            ),
+                            child: Image.asset(
+                              'assets/app_logo_new.png',
+                              fit: BoxFit.contain,
+                              cacheWidth: (logoSize * dpr).round(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 36),
+                      FadeTransition(
+                        opacity: _taglineFade,
+                        child: SlideTransition(
+                          position: _taglineSlide,
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: _brandOrange,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 32),
+                                child: Text(
+                                  'Indian leading stationery B2B portal',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: MyTheme.accent_color,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: .3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Spacer(flex: 6),
+                      FadeTransition(
+                        opacity: _taglineFade,
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              width: 120,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  minHeight: 4,
+                                  backgroundColor:
+                                      MyTheme.accent_color.withOpacity(.1),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      MyTheme.accent_color),
+                                ),
                               ),
                             ),
-                            widget.title!,
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10.0),
+                            const SizedBox(height: 14),
+                            Text(
+                              _packageInfo.version.isEmpty
+                                  ? ''
+                                  : 'Version ${_packageInfo.version}',
+                              style: TextStyle(
+                                color: MyTheme.medium_grey,
+                                fontSize: 12,
+                                letterSpacing: .4,
+                              ),
                             ),
-                            widget.loadingText!
                           ],
-                        )),
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                    ],
                   ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _blob(double diameter, Color color) {
+    return Container(
+      width: diameter,
+      height: diameter,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }

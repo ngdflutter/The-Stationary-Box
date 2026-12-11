@@ -1,4 +1,6 @@
-import 'dart:developer';
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
+import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 
 import 'package:active_ecommerce_flutter/addon_config.dart';
 import 'package:flutter/material.dart';
@@ -43,56 +45,77 @@ class _OrderDetailsState extends State<OrderDetails> {
   List<dynamic> _orderedItemList = [];
   bool _orderItemsInit = false;
 
+  // Load state for the two requests (order summary and its items).
+  bool _detailsFailed = false;
+  bool _detailsNotFound = false;
+  bool _itemsFailed = false;
+  int _generation = 0;
+
   @override
   void initState() {
-    fetchAll();
     super.initState();
-
-    print(widget.id);
+    fetchAll();
   }
 
   @override
   void dispose() {
+    _mainScrollController.dispose();
+    _refundReasonController.dispose();
     super.dispose();
   }
 
-  fetchAll() {
-    fetchOrderDetails();
-    fetchOrderedItems();
+  Future<void> fetchAll() {
+    return Future.wait([fetchOrderDetails(), fetchOrderedItems()]);
   }
 
-  fetchOrderDetails() async {
-    var orderDetailsResponse =
-        await OrderRepository().getOrderDetails(id: widget.id!);
-
-    if (orderDetailsResponse.detailed_orders!.length > 0) {
-      _orderDetails = orderDetailsResponse.detailed_orders![0];
-      setStepIndex(_orderDetails.delivery_status);
-      log("_orderDetails====${_orderDetails.delivery_status}");
+  Future<void> fetchOrderDetails() async {
+    final generation = _generation;
+    dynamic orderDetailsResponse;
+    try {
+      orderDetailsResponse =
+          await OrderRepository().getOrderDetails(id: widget.id ?? 0);
+    } catch (e) {
+      debugPrint('Order details load failed: $e');
     }
-
+    if (!mounted || generation != _generation) return;
+    final List<dynamic> orders = orderDetailsResponse?.detailed_orders ?? [];
+    if (orderDetailsResponse == null) {
+      _detailsFailed = true;
+    } else if (orders.isEmpty) {
+      _detailsNotFound = true;
+    } else {
+      _orderDetails = orders[0];
+      final index = _steps.indexOf(_orderDetails.delivery_status ?? '');
+      _stepIndex = index < 0 ? 0 : index;
+    }
     setState(() {});
   }
 
-  setStepIndex(key) {
-    _stepIndex = _steps.indexOf(key);
-    setState(() {});
-    log("_stepIndex====$_stepIndex");
-  }
-
-  fetchOrderedItems() async {
-    var orderItemResponse =
-        await OrderRepository().getOrderItems(id: widget.id!);
-    _orderedItemList.addAll(orderItemResponse.ordered_items!);
-
+  Future<void> fetchOrderedItems() async {
+    final generation = _generation;
+    dynamic orderItemResponse;
+    try {
+      orderItemResponse = await OrderRepository().getOrderItems(id: widget.id ?? 0);
+    } catch (e) {
+      debugPrint('Order items load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    if (orderItemResponse == null) {
+      _itemsFailed = true;
+    } else {
+      _orderedItemList.addAll(orderItemResponse.ordered_items ?? []);
+    }
     _orderItemsInit = true;
-
     setState(() {});
   }
 
   reset() {
+    _generation++;
     _stepIndex = 0;
     _orderDetails = null;
+    _detailsFailed = false;
+    _detailsNotFound = false;
+    _itemsFailed = false;
     _orderedItemList.clear();
     _orderItemsInit = false;
     setState(() {});
@@ -100,7 +123,18 @@ class _OrderDetailsState extends State<OrderDetails> {
 
   Future<void> _onPageRefresh() async {
     reset();
-    fetchAll();
+    await fetchAll();
+  }
+
+  // Opened from a notification (or after checkout) there is nothing under
+  // this screen, so "back" goes to the home screen.
+  void _leave() {
+    if (widget.from_notification == true || widget.go_back == false) {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => Main()), (route) => false);
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   onPressOfflinePaymentButton() {
@@ -276,16 +310,23 @@ class _OrderDetailsState extends State<OrderDetails> {
                             borderRadius: BorderRadius.circular(8.0),
                             side: BorderSide(
                                 color: MyTheme.light_grey, width: 1.0)),
-                        child: Text(
-                          AppLocalizations.of(context)!.common_submit,
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600),
+                        disabledColor: MyTheme.accent_color.withOpacity(.85),
+                        child: LoadingSwap(
+                          loading: _isSubmittingRefund,
+                          size: 18,
+                          child: Text(
+                            AppLocalizations.of(context)!.common_submit,
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600),
+                          ),
                         ),
-                        onPressed: () {
-                          onPressSubmitRefund(item_id, setState);
-                        },
+                        onPressed: _isSubmittingRefund
+                            ? null
+                            : () {
+                                onPressSubmitRefund(item_id, setState);
+                              },
                       ),
                     )
                   ],
@@ -307,6 +348,9 @@ class _OrderDetailsState extends State<OrderDetails> {
     });
   }
 
+  // True while the refund request is being sent (drives the Submit spinner).
+  bool _isSubmittingRefund = false;
+
   onPressSubmitRefund(item_id, setState) async {
     var reason = _refundReasonController.text.toString();
 
@@ -315,8 +359,34 @@ class _OrderDetailsState extends State<OrderDetails> {
       return;
     }
 
-    var refundRequestSendResponse = await RefundRequestRepository()
-        .getRefundRequestSendResponse(id: item_id, reason: reason);
+    if (_isSubmittingRefund) return;
+    // `setState` here is the dialog's StatefulBuilder setter; the dialog may
+    // have been dismissed while the request was running.
+    void setSubmitting(bool value) {
+      _isSubmittingRefund = value;
+      try {
+        setState(() {});
+      } catch (_) {}
+    }
+
+    setSubmitting(true);
+    dynamic refundRequestSendResponse;
+    try {
+      refundRequestSendResponse = await RefundRequestRepository()
+          .getRefundRequestSendResponse(id: item_id, reason: reason);
+    } catch (e) {
+      debugPrint('Refund request failed: $e');
+    } finally {
+      setSubmitting(false);
+    }
+    if (!mounted) return;
+
+    if (refundRequestSendResponse == null) {
+      ToastComponent.showDialog(
+          'Could not send the refund request. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (refundRequestSendResponse.result == false) {
       ToastComponent.showDialog(refundRequestSendResponse.message!, context,
@@ -354,6 +424,7 @@ class _OrderDetailsState extends State<OrderDetails> {
   }
 
   onPopped(value) async {
+    if (!mounted) return;
     reset();
     fetchAll();
   }
@@ -362,12 +433,11 @@ class _OrderDetailsState extends State<OrderDetails> {
   Widget build(BuildContext context) {
     return WillPopScope(
       onWillPop: () async {
-        if (widget.from_notification! || widget.go_back == false) {
-          Navigator.push(context, MaterialPageRoute(builder: (context) {
-            return Main();
-          }));
+        if (widget.from_notification == true || widget.go_back == false) {
+          _leave();
+          return false;
         }
-        return false;
+        return true;
       },
       child: Directionality(
         textDirection:
@@ -399,7 +469,22 @@ class _OrderDetailsState extends State<OrderDetails> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: _orderDetails != null
                         ? buildOrderDetailsTopCard()
-                        : ShimmerHelper().buildBasicShimmer(height: 150.0),
+                        : _detailsFailed
+                            ? LoadErrorView(
+                                compact: true,
+                                title: 'Couldn’t load this order',
+                                onRetry: _onPageRefresh,
+                              )
+                            : _detailsNotFound
+                                ? const EmptyState(
+                                    compact: true,
+                                    icon: Icons.receipt_long_outlined,
+                                    title: 'Order not found',
+                                    subtitle:
+                                        'This order may have been removed.',
+                                  )
+                                : ShimmerHelper()
+                                    .buildBasicShimmer(height: 150.0),
                   ),
                 ])),
                 SliverList(
@@ -424,18 +509,31 @@ class _OrderDetailsState extends State<OrderDetails> {
                   ),
                   Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                      child: _orderedItemList.length == 0 && _orderItemsInit
+                      child: !_orderItemsInit
                           ? ShimmerHelper().buildBasicShimmer(height: 100.0)
-                          : (_orderedItemList.length > 0
+                          : _orderedItemList.isNotEmpty
                               ? buildOrderdProductList()
-                              : Container(
-                                  height: 100,
-                                  child: Text(
-                                    AppLocalizations.of(context)!
-                                        .order_details_screen_ordered_product,
-                                    style: TextStyle(color: MyTheme.font_grey),
-                                  ),
-                                ))),
+                              : _itemsFailed
+                                  ? LoadErrorView(
+                                      compact: true,
+                                      title: 'Couldn’t load the products',
+                                      onRetry: () {
+                                        setState(() => _orderItemsInit = false);
+                                        _itemsFailed = false;
+                                        fetchOrderedItems();
+                                      },
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 24),
+                                      child: Center(
+                                        child: Text(
+                                          'No products in this order',
+                                          style: TextStyle(
+                                              color: MyTheme.medium_grey),
+                                        ),
+                                      ),
+                                    )),
                   /* Track Your Order UI temporarily disabled.
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -494,18 +592,27 @@ class _OrderDetailsState extends State<OrderDetails> {
   }
 
   _launchURL() async {
-    String url = _orderDetails.tracking_code;
-    print(url);
-
-    if (!await launch(url)) throw 'Could not launch $url';
+    final url = _orderDetails?.tracking_code?.toString() ?? '';
+    var opened = false;
+    try {
+      opened = url.isNotEmpty && await launch(url);
+    } catch (e) {
+      debugPrint('Open tracking link failed: $e');
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Tracking is not available for this order yet.')));
+    }
   }
 
   Widget buildBottomSection() {
     if (_orderDetails == null) {
+      if (_detailsFailed || _detailsNotFound) return const SizedBox.shrink();
       return ShimmerHelper().buildBasicShimmer(height: 120.0);
     }
 
-    Widget amountRow(String label, String amount, {bool grandTotal = false}) {
+    Widget amountRow(String label, dynamic value, {bool grandTotal = false}) {
+      final amount = (value ?? '-').toString();
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
@@ -680,17 +787,18 @@ class _OrderDetailsState extends State<OrderDetails> {
   Widget buildOrderDetailsTopCard() {
     final address = _orderDetails.shipping_address;
     final addressLines = <String?>[
-      address.name,
-      address.email,
-      address.address,
-      address.city,
-      address.state,
-      address.country,
-      address.postal_code,
-      address.phone,
+      address?.name,
+      address?.email,
+      address?.address,
+      address?.city,
+      address?.state,
+      address?.country,
+      address?.postal_code,
+      address?.phone,
     ].where((value) => value != null && value.toString().trim().isNotEmpty);
 
-    Widget detail(String label, String value, {bool emphasize = false}) {
+    Widget detail(String label, dynamic rawValue, {bool emphasize = false}) {
+      final value = (rawValue ?? '-').toString();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -874,15 +982,7 @@ class _OrderDetailsState extends State<OrderDetails> {
       leading: Builder(
         builder: (context) => IconButton(
             icon: Icon(Icons.arrow_back_rounded, color: MyTheme.accent_color),
-            onPressed: () {
-              if (widget.from_notification! || widget.go_back == false) {
-                Navigator.push(context, MaterialPageRoute(builder: (context) {
-                  return Main();
-                }));
-              } else {
-                return Navigator.of(context).pop();
-              }
-            }),
+            onPressed: _leave),
       ),
       title: Text(
         AppLocalizations.of(context)!.order_details_screen_order_details,
@@ -902,7 +1002,7 @@ class _OrderDetailsState extends State<OrderDetails> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _orderDetails != null && _orderDetails.manually_payable
+          _orderDetails != null && _orderDetails.manually_payable == true
               ? MaterialButton(
                   color: MyTheme.soft_accent_color,
                   child: Text(

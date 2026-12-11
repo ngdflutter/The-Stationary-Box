@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'dart:ui';
 import 'package:flutter/painting.dart';
@@ -36,25 +37,31 @@ class _WalletState extends State<Wallet> {
   int _totalRechargeData = 0;
   bool _showRechageLoadingContainer = false;
 
+  // Load state for the balance card and the recharge history.
+  bool _balanceFailed = false;
+  bool _rechargeLoading = false;
+  bool _rechargeFailed = false;
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
     fetchAll();
+    // Load the next history page a little before the end of the list.
     _mainScrollController.addListener(() {
-      if (_mainScrollController.position.pixels ==
-          _mainScrollController.position.maxScrollExtent) {
-        setState(() {
-          _rechargePage++;
-        });
-        _showRechageLoadingContainer = true;
-        fetchRechargeList();
-      }
+      if (!_mainScrollController.hasClients) return;
+      final position = _mainScrollController.position;
+      if (position.pixels < position.maxScrollExtent - 350) return;
+      if (_rechargeFailed || _rechargeListInit) return;
+      _loadMoreRecharges();
     });
   }
 
   @override
   void dispose() {
     _mainScrollController.dispose();
+    _scrollController.dispose();
+    _amountController.dispose();
     super.dispose();
   }
 
@@ -63,28 +70,68 @@ class _WalletState extends State<Wallet> {
     fetchRechargeList();
   }
 
-  fetchBalanceDetails() async {
-    var balanceDetailsResponse = await WalletRepository().getBalance();
-
+  Future<void> fetchBalanceDetails() async {
+    final generation = _generation;
+    dynamic balanceDetailsResponse;
+    try {
+      balanceDetailsResponse = await WalletRepository().getBalance();
+    } catch (e) {
+      debugPrint('Wallet balance load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
     _balanceDetails = balanceDetailsResponse;
-
+    _balanceFailed = balanceDetailsResponse == null;
     setState(() {});
   }
 
-  fetchRechargeList() async {
-    var rechageListResponse =
-        await WalletRepository().getRechargeList(page: _rechargePage);
-    _rechargeList.addAll(rechageListResponse.recharges!);
-    _totalRechargeData = rechageListResponse.meta!.total!;
+  void _retryBalance() {
+    setState(() => _balanceFailed = false);
+    fetchBalanceDetails();
+  }
 
+  void _loadMoreRecharges() {
+    if (_rechargeLoading || _rechargeList.length >= _totalRechargeData) return;
+    _rechargePage++;
+    setState(() {
+      _rechargeFailed = false;
+      _showRechageLoadingContainer = true;
+    });
+    fetchRechargeList();
+  }
+
+  Future<void> fetchRechargeList() async {
+    if (_rechargeLoading) return;
+    final generation = _generation;
+    _rechargeLoading = true;
+    _rechargeFailed = false;
+    dynamic rechageListResponse;
+    try {
+      rechageListResponse =
+          await WalletRepository().getRechargeList(page: _rechargePage);
+    } catch (e) {
+      debugPrint('Wallet history load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    _rechargeLoading = false;
+    if (rechageListResponse == null) {
+      _rechargeFailed = true;
+      if (_rechargePage > 1) _rechargePage--;
+    } else {
+      _rechargeList.addAll(rechageListResponse.recharges ?? []);
+      _totalRechargeData =
+          rechageListResponse.meta?.total ?? _rechargeList.length;
+    }
     _rechargeListInit = false;
     _showRechageLoadingContainer = false;
-
     setState(() {});
   }
 
   reset() {
+    _generation++;
     _balanceDetails = null;
+    _balanceFailed = false;
+    _rechargeLoading = false;
+    _rechargeFailed = false;
     _rechargeList.clear();
     _rechargeListInit = true;
     _rechargePage = 1;
@@ -95,7 +142,18 @@ class _WalletState extends State<Wallet> {
 
   Future<void> _onPageRefresh() async {
     reset();
-    fetchAll();
+    await Future.wait([fetchBalanceDetails(), fetchRechargeList()]);
+  }
+
+  // Coming back from a recharge, "back" goes to the home screen (the payment
+  // screens are not kept underneath); otherwise it simply closes the wallet.
+  void _leave() {
+    if (widget.from_recharge) {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => Main()), (route) => false);
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   onPressProceed() {
@@ -108,7 +166,13 @@ class _WalletState extends State<Wallet> {
       return;
     }
 
-    var amount = double.parse(amount_String);
+    final amount = double.tryParse(amount_String);
+    if (amount == null || amount <= 0) {
+      ToastComponent.showDialog(
+          AppLocalizations.of(context)!.wallet_screen_amount_warning, context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     Navigator.of(context, rootNavigator: true).pop();
     Navigator.push(context, MaterialPageRoute(builder: (context) {
@@ -121,11 +185,10 @@ class _WalletState extends State<Wallet> {
     return WillPopScope(
       onWillPop: () async {
         if (widget.from_recharge) {
-          Navigator.push(context, MaterialPageRoute(builder: (context) {
-            return Main();
-          }));
+          _leave();
+          return false;
         }
-        return false;
+        return true;
       },
       child: Directionality(
         textDirection:
@@ -176,7 +239,15 @@ class _WalletState extends State<Wallet> {
                           top: 8.0, bottom: 0.0, left: 16.0, right: 16.0),
                       child: _balanceDetails != null
                           ? buildTopSection(context)
-                          : ShimmerHelper().buildBasicShimmer(height: 150),
+                          : _balanceFailed
+                              ? Center(
+                                  child: LoadErrorView(
+                                    compact: true,
+                                    title: 'Couldn’t load your balance',
+                                    onRetry: _retryBalance,
+                                  ),
+                                )
+                              : ShimmerHelper().buildBasicShimmer(height: 150),
                     ),
                   ),
                 ),
@@ -189,7 +260,21 @@ class _WalletState extends State<Wallet> {
     );
   }
 
-  Container buildLoadingContainer() {
+  Widget buildLoadingContainer() {
+    if (_rechargeFailed && _rechargeList.isNotEmpty) {
+      return Container(
+        width: double.infinity,
+        color: Colors.white,
+        child: Center(
+          child: TextButton.icon(
+            onPressed: _loadMoreRecharges,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Couldn’t load more · Try again'),
+            style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
+          ),
+        ),
+      );
+    }
     return Container(
       height: _showRechageLoadingContainer ? 36 : 0,
       width: double.infinity,
@@ -209,15 +294,7 @@ class _WalletState extends State<Wallet> {
       leading: Builder(
         builder: (context) => IconButton(
           icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
-          onPressed: () {
-            if (widget.from_recharge) {
-              Navigator.push(context, MaterialPageRoute(builder: (context) {
-                return Main();
-              }));
-            } else {
-              return Navigator.of(context).pop();
-            }
-          },
+          onPressed: _leave,
         ),
       ),
       title: Text(
@@ -247,12 +324,22 @@ class _WalletState extends State<Wallet> {
           },
         ),
       );
-    } else if (_totalRechargeData == 0) {
-      return Center(
-          child: Text(
-              AppLocalizations.of(context)!.wallet_screen_no_recharges_yet));
+    } else if (_rechargeFailed) {
+      return LoadErrorView(
+        compact: true,
+        title: 'Couldn’t load recharge history',
+        onRetry: () {
+          setState(() => _rechargeListInit = true);
+          fetchRechargeList();
+        },
+      );
     } else {
-      return Container(); // should never be happening
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Center(
+            child: Text(
+                AppLocalizations.of(context)!.wallet_screen_no_recharges_yet)),
+      );
     }
   }
 
@@ -306,7 +393,7 @@ class _WalletState extends State<Wallet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _rechargeList[index].date,
+                      (_rechargeList[index].date ?? '').toString(),
                       style: TextStyle(
                         color: MyTheme.dark_grey,
                       ),
@@ -322,7 +409,7 @@ class _WalletState extends State<Wallet> {
                       ),
                     ),
                     Text(
-                      _rechargeList[index].payment_method,
+                      (_rechargeList[index].payment_method ?? '').toString(),
                       style: TextStyle(
                         color: MyTheme.dark_grey,
                       ),
@@ -336,7 +423,7 @@ class _WalletState extends State<Wallet> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      _rechargeList[index].amount,
+                      (_rechargeList[index].amount ?? '').toString(),
                       style: TextStyle(
                           color: MyTheme.accent_color,
                           fontSize: 16,
@@ -353,7 +440,7 @@ class _WalletState extends State<Wallet> {
                       ),
                     ),
                     Text(
-                      _rechargeList[index].approval_string,
+                      (_rechargeList[index].approval_string ?? '').toString(),
                       style: TextStyle(
                         color: MyTheme.dark_grey,
                       ),
@@ -402,7 +489,7 @@ class _WalletState extends State<Wallet> {
               Padding(
                 padding: const EdgeInsets.only(top: 16.0),
                 child: Text(
-                  _balanceDetails.balance,
+                  (_balanceDetails.balance ?? '').toString(),
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 30,
@@ -413,7 +500,7 @@ class _WalletState extends State<Wallet> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 16.0),
                 child: Text(
-                  "${AppLocalizations.of(context)!.wallet_screen_last_recharged} : ${_balanceDetails.last_recharged}",
+                  "${AppLocalizations.of(context)!.wallet_screen_last_recharged} : ${_balanceDetails.last_recharged ?? '-'}",
                   style: TextStyle(
                     color: MyTheme.light_grey,
                     fontSize: 13,

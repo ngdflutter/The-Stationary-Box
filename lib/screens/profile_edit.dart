@@ -1,3 +1,5 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
@@ -30,6 +32,10 @@ class _ProfileEditState extends State<ProfileEdit> {
   //for image uploading
   final ImagePicker _picker = ImagePicker();
   XFile? _file;
+
+  // Busy states for the API actions on this screen.
+  bool _isUploadingImage = false;
+  bool _isUpdatingProfile = false;
 
   chooseAndUploadImage(context) async {
     var status = await Permission.photos.request();
@@ -73,11 +79,27 @@ class _ProfileEditState extends State<ProfileEdit> {
       String base64Image = FileHelper.getBase64FormateFile(_file!.path);
       String fileName = _file!.path.split("/").last;
 
-      var profileImageUpdateResponse =
-          await ProfileRepository().getProfileImageUpdateResponse(
-        base64Image,
-        fileName,
-      );
+      if (_isUploadingImage) return;
+      setState(() => _isUploadingImage = true);
+      dynamic profileImageUpdateResponse;
+      try {
+        profileImageUpdateResponse =
+            await ProfileRepository().getProfileImageUpdateResponse(
+          base64Image,
+          fileName,
+        );
+      } catch (e) {
+        debugPrint('Profile image upload failed: $e');
+      } finally {
+        if (mounted) setState(() => _isUploadingImage = false);
+      }
+      if (!mounted) return;
+      if (profileImageUpdateResponse == null) {
+        ToastComponent.showDialog(
+            'Could not upload the photo. Please try again.', context,
+            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+        return;
+      }
 
       if (profileImageUpdateResponse.result == false) {
         ToastComponent.showDialog(profileImageUpdateResponse.message!, context,
@@ -148,11 +170,27 @@ class _ProfileEditState extends State<ProfileEdit> {
       return;
     }
 
-    var profileUpdateResponse =
-        await ProfileRepository().getProfileUpdateResponse(
-      name,
-      change_password ? password : "",
-    );
+    if (_isUpdatingProfile) return;
+    setState(() => _isUpdatingProfile = true);
+    dynamic profileUpdateResponse;
+    try {
+      profileUpdateResponse =
+          await ProfileRepository().getProfileUpdateResponse(
+        name,
+        change_password ? password : "",
+      );
+    } catch (e) {
+      debugPrint('Profile update failed: $e');
+    } finally {
+      if (mounted) setState(() => _isUpdatingProfile = false);
+    }
+    if (!mounted) return;
+    if (profileUpdateResponse == null) {
+      ToastComponent.showDialog(
+          'Could not update your profile. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (profileUpdateResponse.result == false) {
       ToastComponent.showDialog(profileUpdateResponse.message!, context,
@@ -254,10 +292,22 @@ class _ProfileEditState extends State<ProfileEdit> {
                 child: ClipRRect(
                     clipBehavior: Clip.hardEdge,
                     borderRadius: BorderRadius.all(Radius.circular(100.0)),
-                    child: FadeInImage.assetNetwork(
-                      placeholder: 'assets/placeholder.png',
-                      image: AppConfig.BASE_PATH + "${avatar_original.$}",
-                      fit: BoxFit.fill,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        AppNetworkImage(
+                          placeholder: 'assets/placeholder.png',
+                          image: AppConfig.BASE_PATH + "${avatar_original.$}",
+                          fit: BoxFit.fill,
+                        ),
+                        // Dimmed overlay + spinner while the photo uploads.
+                        if (_isUploadingImage)
+                          Container(
+                            color: Colors.black.withOpacity(.35),
+                            alignment: Alignment.center,
+                            child: const ButtonLoader(size: 28),
+                          ),
+                      ],
                     )),
               ),
               Positioned(
@@ -278,9 +328,12 @@ class _ProfileEditState extends State<ProfileEdit> {
                           new BorderSide(color: MyTheme.light_grey, width: 1.0),
                     ),
                     color: MyTheme.light_grey,
-                    onPressed: () {
-                      chooseAndUploadImage(context);
-                    },
+                    disabledColor: MyTheme.light_grey,
+                    onPressed: _isUploadingImage
+                        ? null
+                        : () {
+                            chooseAndUploadImage(context);
+                          },
                   ),
                 ),
               )
@@ -409,17 +462,24 @@ class _ProfileEditState extends State<ProfileEdit> {
                       shape: RoundedRectangleBorder(
                           borderRadius:
                               const BorderRadius.all(Radius.circular(8.0))),
-                      child: Text(
-                        AppLocalizations.of(context)!
-                            .profile_edit_screen_btn_update_profile,
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600),
+                      disabledColor: MyTheme.accent_color.withOpacity(.85),
+                      child: LoadingSwap(
+                        loading: _isUpdatingProfile,
+                        size: 18,
+                        child: Text(
+                          AppLocalizations.of(context)!
+                              .profile_edit_screen_btn_update_profile,
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600),
+                        ),
                       ),
-                      onPressed: () {
-                        onPressUpdate();
-                      },
+                      onPressed: _isUpdatingProfile
+                          ? null
+                          : () {
+                              onPressUpdate();
+                            },
                     ),
                   ),
                 ),

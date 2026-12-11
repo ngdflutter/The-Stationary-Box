@@ -1,7 +1,7 @@
 import 'dart:developer';
 
 import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:active_ecommerce_flutter/data_model/order_mini_response.dart';
 import 'package:active_ecommerce_flutter/data_model/order_detail_response.dart';

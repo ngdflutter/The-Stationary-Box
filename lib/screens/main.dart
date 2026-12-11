@@ -13,7 +13,7 @@ import '../l10n/app_localizations.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Main extends StatefulWidget {
-  Main({Key? key, go_back = true}) : super(key: key);
+  Main({Key? key, this.go_back = true}) : super(key: key);
 
   bool? go_back;
 
@@ -33,10 +33,42 @@ class _MainState extends State<Main> {
     Profile()
   ];
 
+  // Home and Brands keep their state, so switching back to them no longer
+  // reloads all their data. Cart and Profile are rebuilt on every visit so
+  // they always show fresh data (cart contents, counters).
+  static const Set<int> _keepAliveTabs = {0, 1};
+  final Set<int> _visitedTabs = {0};
+
   void onTapped(int i) {
     setState(() {
       _currentIndex = i;
+      _visitedTabs.add(i);
     });
+  }
+
+  Widget _buildBody() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final i in _keepAliveTabs)
+          if (_visitedTabs.contains(i))
+            KeyedSubtree(
+              key: ValueKey('main-tab-$i'),
+              child: Offstage(
+                offstage: _currentIndex != i,
+                child: TickerMode(
+                  enabled: _currentIndex == i,
+                  child: _children[i],
+                ),
+              ),
+            ),
+        if (!_keepAliveTabs.contains(_currentIndex))
+          KeyedSubtree(
+            key: ValueKey('main-tab-$_currentIndex'),
+            child: _children[_currentIndex],
+          ),
+      ],
+    );
   }
 
   Widget _buildBottomNavItem({
@@ -100,14 +132,14 @@ class _MainState extends State<Main> {
   Widget build(BuildContext context) {
     return WillPopScope(
       onWillPop: () async {
-        return widget.go_back!;
+        return widget.go_back ?? true;
       },
       child: Directionality(
         textDirection:
             app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
           extendBody: false,
-          body: _children[_currentIndex],
+          body: _buildBody(),
           bottomNavigationBar: Container(
             decoration: BoxDecoration(
               color: Colors.white,

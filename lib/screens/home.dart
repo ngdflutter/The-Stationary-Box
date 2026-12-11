@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'dart:io';
 
 import 'package:active_ecommerce_flutter/my_theme.dart';
@@ -21,7 +22,9 @@ import 'package:shimmer/shimmer.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
+import 'package:active_ecommerce_flutter/helpers/home_prefetch.dart';
 import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import '../l10n/app_localizations.dart';
@@ -65,14 +68,23 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
   bool _isCategoryInitial = true;
   bool _isCarouselInitial = true;
   int _totalProductData = 0;
+
+  /// The next page of featured products to load.
   int _productPage = 1;
-  bool _showProductLoadingContainer = false;
+  bool _isLoadingMoreProducts = false;
+
+  // A failed section shows "Try again" instead of a misleading empty state.
+  bool _carouselFailed = false;
+  bool _categoryFailed = false;
+  bool _productFailed = false;
+
+  /// Bumped on pull-to-refresh so responses that started before the refresh
+  /// are ignored (they used to be appended, duplicating products).
+  int _generation = 0;
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
-    // In initState()
     if (AppConfig.purchase_code == "") {
       initPiratedAnimation();
     }
@@ -80,80 +92,158 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     fetchAll();
 
     _mainScrollController.addListener(() {
-      //print("position: " + _xcrollController.position.pixels.toString());
-      //print("max: " + _xcrollController.position.maxScrollExtent.toString());
-
-      if (_mainScrollController.position.pixels ==
-          _mainScrollController.position.maxScrollExtent) {
-        setState(() {
-          _productPage++;
-        });
-        _showProductLoadingContainer = true;
+      if (!_mainScrollController.hasClients) return;
+      // Load the next page a little before the bottom, only when no page
+      // request is running, the last one did not fail, and more remain.
+      final position = _mainScrollController.position;
+      final hasMore = _featuredProductList.length < _totalProductData;
+      if (position.pixels >= position.maxScrollExtent - 400 &&
+          !_isLoadingMoreProducts &&
+          !_isProductInitial &&
+          !_productFailed &&
+          hasMore) {
         fetchFeaturedProducts();
       }
     });
   }
 
-  fetchAll() {
-    fetchCarouselImages();
-    fetchFeaturedCategories();
-    fetchFeaturedProducts();
+  bool _isCurrent(int generation) => mounted && generation == _generation;
+
+  Future<void> fetchAll() {
+    return Future.wait([
+      fetchCarouselImages(),
+      fetchFeaturedCategories(),
+      fetchFeaturedProducts(),
+    ]);
   }
 
-  fetchCarouselImages() async {
-    var carouselResponse = await SlidersRepository().getSliders();
-    carouselResponse.sliders!.forEach((slider) {
-      final photo = slider.photo?.trim();
-      if (photo != null && photo.isNotEmpty) {
-        _carouselImageList.add(photo);
+  Future<void> fetchCarouselImages() async {
+    final generation = _generation;
+    try {
+      final carouselResponse = await HomePrefetch.sliders();
+      if (!_isCurrent(generation)) return;
+      final images = <String>[];
+      for (final slider in carouselResponse.sliders ?? []) {
+        final photo = slider.photo?.trim();
+        if (photo != null && photo.isNotEmpty) images.add(photo);
       }
-    });
-    _isCarouselInitial = false;
-    setState(() {});
+      setState(() {
+        _carouselImageList = images;
+        _current_slider = 0;
+        _isCarouselInitial = false;
+        _carouselFailed = false;
+      });
+    } catch (e) {
+      debugPrint('Home sliders failed: $e');
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _isCarouselInitial = false;
+        _carouselFailed = true;
+      });
+    }
   }
 
-  fetchFeaturedCategories() async {
-    var categoryResponse = await CategoryRepository().getFeturedCategories();
-    _featuredCategoryList.addAll(categoryResponse.categories!);
-    _isCategoryInitial = false;
-    setState(() {});
+  Future<void> fetchFeaturedCategories() async {
+    final generation = _generation;
+    try {
+      final categoryResponse = await HomePrefetch.featuredCategories();
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _featuredCategoryList = List<dynamic>.from(
+            (categoryResponse.categories ?? []).where((c) => c != null));
+        _isCategoryInitial = false;
+        _categoryFailed = false;
+      });
+    } catch (e) {
+      debugPrint('Home featured categories failed: $e');
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _isCategoryInitial = false;
+        _categoryFailed = true;
+      });
+    }
   }
 
-  fetchFeaturedProducts() async {
-    var productResponse = await ProductRepository().getFeaturedProducts(
-      page: _productPage,
-    );
-
-    _featuredProductList.addAll(productResponse.products!);
-    _isProductInitial = false;
-    _totalProductData = productResponse.meta!.total!;
-    _showProductLoadingContainer = false;
-    setState(() {});
+  Future<void> fetchFeaturedProducts() async {
+    if (_isLoadingMoreProducts) return;
+    final generation = _generation;
+    final page = _productPage;
+    _isLoadingMoreProducts = true;
+    _productFailed = false;
+    if (mounted && page > 1) setState(() {}); // show the footer spinner
+    try {
+      final productResponse = await HomePrefetch.featuredProducts(page);
+      if (!_isCurrent(generation)) return;
+      final products = productResponse.products ?? [];
+      setState(() {
+        _featuredProductList.addAll(products);
+        _totalProductData =
+            productResponse.meta?.total ?? _featuredProductList.length;
+        // Only move on once the page really arrived, so a failed page is
+        // retried instead of skipped.
+        _productPage = page + 1;
+        _isLoadingMoreProducts = false;
+        _isProductInitial = false;
+      });
+    } catch (e) {
+      debugPrint('Home featured products page $page failed: $e');
+      if (!_isCurrent(generation)) return;
+      setState(() {
+        _isLoadingMoreProducts = false;
+        _isProductInitial = false;
+        _productFailed = true;
+      });
+    }
   }
 
-  reset() {
-    _carouselImageList.clear();
-    _featuredCategoryList.clear();
+  void reset() {
+    _generation++;
+    _carouselImageList = [];
+    _featuredCategoryList = [];
     _isCarouselInitial = true;
     _isCategoryInitial = true;
-
-    setState(() {});
-
+    _carouselFailed = false;
+    _categoryFailed = false;
     resetProductList();
   }
 
   Future<void> _onRefresh() async {
     reset();
-    fetchAll();
+    await fetchAll();
   }
 
-  resetProductList() {
-    _featuredProductList.clear();
+  void resetProductList() {
+    _featuredProductList = [];
     _isProductInitial = true;
+    _isLoadingMoreProducts = false;
+    _productFailed = false;
     _totalProductData = 0;
     _productPage = 1;
-    _showProductLoadingContainer = false;
     setState(() {});
+  }
+
+  void _retryCarousel() {
+    setState(() {
+      _carouselFailed = false;
+      _isCarouselInitial = true;
+    });
+    fetchCarouselImages();
+  }
+
+  void _retryCategories() {
+    setState(() {
+      _categoryFailed = false;
+      _isCategoryInitial = true;
+    });
+    fetchFeaturedCategories();
+  }
+
+  void _retryProducts() {
+    setState(() {
+      _productFailed = false;
+      if (_featuredProductList.isEmpty) _isProductInitial = true;
+    });
+    fetchFeaturedProducts();
   }
 
   initPiratedAnimation() {
@@ -174,10 +264,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    // TODO: implement dispose
-    super.dispose();
     pirated_logo_controller?.dispose();
     _mainScrollController.dispose();
+    super.dispose();
   }
 
   final bool is_top_category = false;
@@ -190,7 +279,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
 
     return WillPopScope(
       onWillPop: () async {
-        return widget.go_back!;
+        return widget.go_back == true;
       },
       child: Directionality(
         textDirection:
@@ -210,8 +299,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     return Stack(
       children: [
         RefreshIndicator(
-          color: MyTheme.accent_color,
-          backgroundColor: Colors.white,
+          color: Colors.white,
+          backgroundColor: MyTheme.accent_color,
           onRefresh: _onRefresh,
           child: CustomScrollView(
             controller: _mainScrollController,
@@ -265,12 +354,11 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                           ))),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.only(top: 1.h, bottom: 12.h),
-                  child: buildHomeFeaturedProducts(context),
-                ),
+              SliverPadding(
+                padding: EdgeInsets.only(top: 1.h),
+                sliver: buildHomeFeaturedProductsSliver(context),
               ),
+              SliverToBoxAdapter(child: _buildProductsFooter()),
             ],
           ),
         ),
@@ -325,7 +413,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
           SizedBox(height: 1.6.h),
           GestureDetector(
             onTap: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => Filter())),
+                context,
+                MaterialPageRoute(
+                    builder: (_) => Filter(autofocusSearch: true))),
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.6.h),
               decoration: BoxDecoration(
@@ -407,6 +497,17 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
       );
     }
 
+    if (_categoryFailed) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: 4.w),
+        child: LoadErrorView(
+          compact: true,
+          title: 'Couldn’t load categories',
+          onRetry: _retryCategories,
+        ),
+      );
+    }
+
     if (_featuredCategoryList.isEmpty) {
       return Padding(
         padding: EdgeInsets.symmetric(vertical: 3.h),
@@ -434,11 +535,13 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
       ),
       itemBuilder: (context, index) {
         final category = _featuredCategoryList[index];
+        final String name = (category.name ?? '').toString();
+        final String banner = (category.banner ?? '').toString();
         return GestureDetector(
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => CategoryProducts(
                     category_id: category.id,
-                    category_name: category.name,
+                    category_name: name,
                   ))),
           child: Container(
             decoration: BoxDecoration(
@@ -455,20 +558,23 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                     child: Container(
                       width: double.infinity,
                       color: const Color(0xfff0f1f8),
-                      child: FadeInImage.assetNetwork(
-                        placeholder: 'assets/placeholder.png',
-                        image: AppConfig.BASE_PATH + category.banner,
-                        fit: BoxFit.contain,
-                        imageErrorBuilder: (context, error, stackTrace) =>
-                            Image.asset('assets/placeholder.png',
-                                fit: BoxFit.contain),
-                      ),
+                      child: banner.isEmpty
+                          ? Image.asset('assets/placeholder.png',
+                              fit: BoxFit.contain)
+                          : AppNetworkImage(
+                              placeholder: 'assets/placeholder.png',
+                              image: AppConfig.BASE_PATH + banner,
+                              fit: BoxFit.contain,
+                              imageErrorBuilder: (context, error, stackTrace) =>
+                                  Image.asset('assets/placeholder.png',
+                                      fit: BoxFit.contain),
+                            ),
                     ),
                   ),
                 ),
                 SizedBox(height: 1.4.h),
                 Text(
-                  category.name,
+                  name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
@@ -552,7 +658,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                         child: Container(
                           width: double.infinity,
                           color: const Color(0xfffdfdfd),
-                          child: FadeInImage.assetNetwork(
+                          child: AppNetworkImage(
                             placeholder: 'assets/placeholder.png',
                             image: AppConfig.BASE_PATH +
                                 _featuredCategoryList[index].banner,
@@ -595,44 +701,99 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     }
   }
 
-  buildHomeFeaturedProducts(context) {
-    if (_isProductInitial && _featuredProductList.length == 0) {
-      return SingleChildScrollView(
-          child: ShimmerHelper().buildProductGridShimmer(
-              scontroller: _featuredProductScrollController));
-    } else if (_featuredProductList.length > 0) {
-      //snapshot.hasData
-
-      return GridView.builder(
-        // 2
-        //addAutomaticKeepAlives: true,
-        itemCount: _featuredProductList.length,
-        controller: _featuredProductScrollController,
-        gridDelegate: productGridDelegate(),
-        padding: EdgeInsets.all(8),
-        physics: NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        itemBuilder: (context, index) {
-          // 3
-          return ProductCard(
-              id: _featuredProductList[index].id,
-              image: _featuredProductList[index].thumbnail_image,
-              name: _featuredProductList[index].name,
-              main_price: _featuredProductList[index].main_price,
-              stroked_price: _featuredProductList[index].stroked_price,
-              has_discount: _featuredProductList[index].has_discount);
-        },
+  /// Featured products as a lazy sliver grid: only visible cards are built,
+  /// however many pages have been loaded.
+  Widget buildHomeFeaturedProductsSliver(BuildContext context) {
+    final padding = EdgeInsets.symmetric(horizontal: 2.w);
+    if (_isProductInitial && _featuredProductList.isEmpty) {
+      return SliverPadding(
+        padding: padding,
+        sliver: SliverGrid(
+          gridDelegate: productGridDelegate(),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => Shimmer.fromColors(
+              baseColor: MyTheme.shimmer_base,
+              highlightColor: MyTheme.shimmer_highlighted,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+            childCount: 6,
+          ),
+        ),
       );
-    } else if (_totalProductData == 0) {
-      return EmptyState(
-        compact: true,
-        icon: Icons.auto_awesome_mosaic_outlined,
-        title: AppLocalizations.of(context)!.common_no_product_is_available,
-        subtitle: 'New stationery picks will appear here soon.',
-      );
-    } else {
-      return Container(); // should never be happening
     }
+    if (_featuredProductList.isEmpty && _productFailed) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4.w),
+          child: LoadErrorView(
+            compact: true,
+            title: 'Couldn’t load products',
+            onRetry: _retryProducts,
+          ),
+        ),
+      );
+    }
+    if (_featuredProductList.isEmpty) {
+      return SliverToBoxAdapter(
+        child: EmptyState(
+          compact: true,
+          icon: Icons.auto_awesome_mosaic_outlined,
+          title: AppLocalizations.of(context)!.common_no_product_is_available,
+          subtitle: 'New stationery picks will appear here soon.',
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: padding,
+      sliver: SliverGrid(
+        gridDelegate: productGridDelegate(),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final product = _featuredProductList[index];
+            return ProductCard(
+                id: product.id,
+                image: product.thumbnail_image,
+                name: product.name,
+                main_price: product.main_price,
+                stroked_price: product.stroked_price,
+                has_discount: product.has_discount);
+          },
+          childCount: _featuredProductList.length,
+        ),
+      ),
+    );
+  }
+
+  /// Spinner while the next page loads, "Try again" if it failed. Also
+  /// leaves room for the floating bottom navigation bar.
+  Widget _buildProductsFooter() {
+    Widget child = const SizedBox.shrink();
+    if (_featuredProductList.isNotEmpty) {
+      if (_isLoadingMoreProducts) {
+        child = SizedBox(
+          width: 26,
+          height: 26,
+          child: CircularProgressIndicator(
+              strokeWidth: 2.5, color: MyTheme.accent_color),
+        );
+      } else if (_productFailed) {
+        child = TextButton.icon(
+          onPressed: _retryProducts,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Couldn’t load more · Try again'),
+          style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
+        );
+      }
+    }
+    return Padding(
+      padding: EdgeInsets.only(top: 1.h, bottom: 12.h),
+      child: Center(child: child),
+    );
   }
 
   buildHomeFeaturedCategories(context) {
@@ -697,7 +858,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                               borderRadius: BorderRadius.vertical(
                                   top: Radius.circular(16),
                                   bottom: Radius.zero),
-                              child: FadeInImage.assetNetwork(
+                              child: AppNetworkImage(
                                 placeholder: 'assets/placeholder.png',
                                 image: AppConfig.BASE_PATH +
                                     _featuredCategoryList[index].banner,
@@ -1023,6 +1184,13 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
   }
 
   buildHomeCarouselSlider(context) {
+    if (_carouselFailed) {
+      return LoadErrorView(
+        compact: true,
+        title: 'Couldn’t load offers',
+        onRetry: _retryCarousel,
+      );
+    }
     if (_isCarouselInitial && _carouselImageList.length == 0) {
       return Padding(
         padding: const EdgeInsets.only(left: 5.0, right: 5.0),
@@ -1056,6 +1224,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
             enlargeCenterPage: true,
             scrollDirection: Axis.horizontal,
             onPageChanged: (index, reason) {
+              if (!mounted) return;
               setState(() {
                 _current_slider = index;
               });
@@ -1065,7 +1234,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                 builder: (BuildContext context) {
                   return ClipRRect(
                     borderRadius: BorderRadius.circular(18),
-                    child: FadeInImage.assetNetwork(
+                    child: AppNetworkImage(
                       placeholder: 'assets/placeholder_rectangle.png',
                       image: i.toString().startsWith('http')
                           ? i.toString()
@@ -1100,19 +1269,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
           ),
         ],
       );
-    } else if (!_isCarouselInitial && _carouselImageList.length == 0) {
-      return Container(
-          height: 100,
-          child: Center(
-              child: Text(
-            AppLocalizations.of(context)!.home_screen_no_carousel_image_found,
-            style: TextStyle(color: MyTheme.font_grey),
-          )));
     } else {
-      // should not be happening
-      return Container(
-        height: 100,
-      );
+      // No banners configured: hide the slot instead of an empty box.
+      return const SizedBox.shrink();
     }
   }
 
@@ -1159,7 +1318,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     return TextField(
       onTap: () {
         Navigator.push(context, MaterialPageRoute(builder: (context) {
-          return Filter();
+          return Filter(autofocusSearch: true);
         }));
       },
       autofocus: false,

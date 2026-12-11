@@ -1,5 +1,5 @@
 import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'dart:convert';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:flutter/foundation.dart';
@@ -19,7 +19,6 @@ class ClubpointRepository {
         "App-Language": app_language.$
       },
     );
-    print(response.body.toString());
     return clubpointResponseFromJson(response.body);
   }
 

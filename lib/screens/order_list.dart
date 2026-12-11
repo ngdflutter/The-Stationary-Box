@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/repositories/orderdelete_repository.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:active_ecommerce_flutter/screens/cart.dart';
 import 'package:active_ecommerce_flutter/screens/order_details.dart';
 import 'package:active_ecommerce_flutter/screens/main.dart';
@@ -79,6 +80,12 @@ class _OrderListState extends State<OrderList> {
   String _defaultPaymentStatusKey = '';
   String _defaultDeliveryStatusKey = '';
 
+  // Load state: a request in flight, the last one failed, and a generation
+  // number so a response for an old filter / before a refresh is dropped.
+  bool _isLoading = false;
+  bool _loadFailed = false;
+  int _generation = 0;
+
   @override
   void initState() {
     init();
@@ -86,19 +93,24 @@ class _OrderListState extends State<OrderList> {
 
     fetchData();
 
+    // Load the next page a little before the end of the list.
     _xcrollController.addListener(() {
-      //print("position: " + _xcrollController.position.pixels.toString());
-      //print("max: " + _xcrollController.position.maxScrollExtent.toString());
-
-      if (_xcrollController.position.pixels ==
-          _xcrollController.position.maxScrollExtent) {
-        setState(() {
-          _page++;
-        });
-        _showLoadingContainer = true;
-        fetchData();
-      }
+      if (!_xcrollController.hasClients) return;
+      final position = _xcrollController.position;
+      if (position.pixels < position.maxScrollExtent - 350) return;
+      if (_loadFailed || _isInitial) return;
+      _loadMore();
     });
+  }
+
+  void _loadMore() {
+    if (_isLoading || _orderList.length >= _totalData) return;
+    _page++;
+    setState(() {
+      _loadFailed = false;
+      _showLoadingContainer = true;
+    });
+    fetchData();
   }
 
   @override
@@ -132,6 +144,9 @@ class _OrderListState extends State<OrderList> {
   }
 
   reset() {
+    _generation++;
+    _isLoading = false;
+    _loadFailed = false;
     _orderList.clear();
     _isInitial = true;
     _page = 1;
@@ -163,18 +178,33 @@ class _OrderListState extends State<OrderList> {
       }
     }
     setState(() {});
-    fetchData();
+    await fetchData();
   }
 
-  fetchData() async {
-    var orderResponse = await OrderRepository().getOrderList(
-        page: _page,
-        payment_status: _selectedPaymentStatus!.option_key,
-        delivery_status: _selectedDeliveryStatus!.option_key);
-    //print("or:"+orderResponse.toJson().toString());
-    _orderList.addAll(orderResponse.orders!);
+  Future<void> fetchData() async {
+    if (_isLoading) return;
+    final generation = _generation;
+    _isLoading = true;
+    _loadFailed = false;
+    dynamic orderResponse;
+    try {
+      orderResponse = await OrderRepository().getOrderList(
+          page: _page,
+          payment_status: _selectedPaymentStatus?.option_key ?? '',
+          delivery_status: _selectedDeliveryStatus?.option_key ?? '');
+    } catch (e) {
+      debugPrint('Orders load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    _isLoading = false;
+    if (orderResponse == null) {
+      _loadFailed = true;
+      if (_page > 1) _page--;
+    } else {
+      _orderList.addAll(orderResponse.orders ?? []);
+      _totalData = orderResponse.meta?.total ?? _orderList.length;
+    }
     _isInitial = false;
-    _totalData = orderResponse.meta!.total!;
     _showLoadingContainer = false;
     setState(() {});
   }
@@ -206,61 +236,48 @@ class _OrderListState extends State<OrderList> {
     }
     return items;
   }
-  onPressedDelete(id) async{
-    var OrderDeleteResponse = await OrderDeleteRepository()
-        .getOrderDeleteResponse( id);
-
-    if (OrderDeleteResponse.success == false) {
-     print("jaydip1");
-     final snackBar = SnackBar(
-       content: const Text('Something! Went Wrong!'),
-       // action: SnackBarAction(
-       //   label: 'Undo',
-       //   onPressed: () {
-       //     // Some code to undo the change.
-       //   },
-       // ),
-     );
-
-     // Find the ScaffoldMessenger in the widget tree
-     // and use it to show a SnackBar.
-     ScaffoldMessenger.of(context).showSnackBar(snackBar);
-
-    } else {
-      print("jaydip2");
-      final snackBar = SnackBar(
-        content: const Text('Deleted successfully'),
-      );
-
-      ScaffoldMessenger.of(context).showSnackBar(snackBar);
-
-      //push norification ends
-
-      setState(() {
-
-        Navigator.push(context, MaterialPageRoute(builder: (context) {
-          return Home();
-        }));
-      });
-
-
+  onPressedDelete(id) async {
+    dynamic response;
+    try {
+      response = await OrderDeleteRepository().getOrderDeleteResponse(id);
+    } catch (e) {
+      debugPrint('Order delete failed: $e');
     }
-
-
+    if (!mounted) return;
+    final ok = response != null && response.success != false;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? 'Deleted successfully'
+          : 'Could not delete the order. Please try again.'),
+    ));
+    if (ok) {
+      setState(() {
+        _orderList.removeWhere((order) => order.id == id);
+        if (_totalData > 0) _totalData--;
+      });
+    }
   }
 
-
+  // After checkout "back" returns to the home screen instead of the payment
+  // screens; otherwise it simply closes the list.
+  void _leave() {
+    if (widget.from_checkout) {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => Main()), (route) => false);
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return WillPopScope(
-        onWillPop: () async{
+        onWillPop: () async {
           if (widget.from_checkout) {
-            Navigator.push(context, MaterialPageRoute(builder: (context) {
-              return Main();
-            }));
+            _leave();
+            return false;
           }
-          return false;
+          return true;
         },
         child: Directionality(
           textDirection:
@@ -286,7 +303,21 @@ class _OrderListState extends State<OrderList> {
         ));
   }
 
-  Container buildLoadingContainer() {
+  Widget buildLoadingContainer() {
+    if (_loadFailed && _orderList.isNotEmpty) {
+      return Container(
+        width: double.infinity,
+        color: Colors.white,
+        child: Center(
+          child: TextButton.icon(
+            onPressed: _loadMore,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Couldn’t load more · Try again'),
+            style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
+          ),
+        ),
+      );
+    }
     return Container(
       height: _showLoadingContainer ? 36 : 0,
       width: double.infinity,
@@ -314,8 +345,10 @@ class _OrderListState extends State<OrderList> {
               value: _selectedPaymentStatus,
               items: _dropdownPaymentStatusItems ?? [],
               onChanged: (selected) {
-                setState(() => _selectedPaymentStatus = selected);
-                reset();
+                setState(() {
+                  _selectedPaymentStatus = selected;
+                  reset();
+                });
                 fetchData();
               },
             ),
@@ -328,8 +361,10 @@ class _OrderListState extends State<OrderList> {
               value: _selectedDeliveryStatus,
               items: _dropdownDeliveryStatusItems ?? [],
               onChanged: (selected) {
-                setState(() => _selectedDeliveryStatus = selected);
-                reset();
+                setState(() {
+                  _selectedDeliveryStatus = selected;
+                  reset();
+                });
                 fetchData();
               },
             ),
@@ -560,14 +595,7 @@ class _OrderListState extends State<OrderList> {
       titleSpacing: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_rounded, color: MyTheme.accent_color),
-        onPressed: () {
-          if (widget.from_checkout) {
-            Navigator.push(
-                context, MaterialPageRoute(builder: (context) => Main()));
-          } else {
-            Navigator.of(context).pop();
-          }
-        },
+        onPressed: _leave,
       ),
       title: Text(
         AppLocalizations.of(context)!.profile_screen_purchase_history,
@@ -641,16 +669,37 @@ class _OrderListState extends State<OrderList> {
           ),
         ),
       );
-    } else if (_totalData == 0) {
-      return EmptyState(
-        centered: true,
-        icon: Icons.receipt_long_outlined,
-        title: AppLocalizations.of(context)!.common_no_data_available,
-        subtitle: 'Your orders will appear here after checkout.',
-      );
-    } else {
-      return Container(); // should never be happening
     }
+    // Empty or failed: still pull-to-refresh-able.
+    return RefreshIndicator(
+      color: MyTheme.accent_color,
+      backgroundColor: Colors.white,
+      onRefresh: _onRefresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(
+            height: constraints.maxHeight,
+            child: _loadFailed
+                ? LoadErrorView(
+                    centered: true,
+                    title: 'Couldn’t load your orders',
+                    onRetry: () {
+                      setState(reset);
+                      fetchData();
+                    },
+                  )
+                : EmptyState(
+                    centered: true,
+                    icon: Icons.receipt_long_outlined,
+                    title:
+                        AppLocalizations.of(context)!.common_no_data_available,
+                    subtitle: 'Your orders will appear here after checkout.',
+                  ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget buildOrderListItemCard(int index) {
@@ -677,7 +726,7 @@ class _OrderListState extends State<OrderList> {
           Row(
             children: [
               Expanded(
-                child: Text('Order ${order.code}',
+                child: Text('Order ${order.code ?? ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

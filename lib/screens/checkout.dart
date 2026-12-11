@@ -1,3 +1,7 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/screens/order_list.dart';
@@ -80,10 +84,12 @@ class _CheckoutState extends State<Checkout> {
           await CartRepository().getCartResponseList(user_id.$);
       if (!mounted) return;
       _cartShops = cartResponseList;
+      _cartLoadFailed = false;
     } catch (error, stackTrace) {
       debugPrint('Checkout cart request failed: $error\n$stackTrace');
       if (!mounted) return;
-      _cartShops = [];
+      // An empty list here used to read as "No items in your cart".
+      _cartLoadFailed = _cartShops.isEmpty;
     }
     _isCartLoading = false;
     setState(() {});
@@ -130,8 +136,22 @@ class _CheckoutState extends State<Checkout> {
     setState(() {});
   }
 
+  // The cart request failed and there is nothing to show.
+  bool _cartLoadFailed = false;
+
   Future<void> _onRefresh() async {
-    reset();
+    if (_isPlacingOrder || _orderPlaced) return;
+    // Keep the current items on screen while they reload.
+    if (is_logged_in.$ != true) return;
+    await Future.wait([fetchCartItems(), fetchSummary()]);
+  }
+
+  void _retryCart() {
+    setState(() {
+      _cartLoadFailed = false;
+      _isCartLoading = true;
+      _isSummaryLoading = true;
+    });
     fetchAll();
   }
 
@@ -165,9 +185,16 @@ class _CheckoutState extends State<Checkout> {
       debugPrint('Order placement failed: $error\n$stackTrace');
       if (!mounted) return;
       setState(() => _isPlacingOrder = false);
+      // On a timeout the server may still have created the order, so don't
+      // invite a blind retry that could place it twice.
       ToastComponent.showDialog(
-          'Could not place your order. Please try again.', context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+          error is TimeoutException
+              ? 'The connection is slow and we could not confirm your order. '
+                  'Please check My Orders before trying again.'
+              : 'Could not place your order. Please try again.',
+          context,
+          gravity: ToastGravity.CENTER,
+          duration: Toast.LENGTH_LONG);
       return;
     }
 
@@ -381,6 +408,20 @@ class _CheckoutState extends State<Checkout> {
               ],
             ),
           )
+        else if (_cartLoadFailed)
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: MyTheme.accent_color.withOpacity(.1)),
+            ),
+            child: LoadErrorView(
+              compact: true,
+              title: 'Couldn’t load your items',
+              onRetry: _retryCart,
+            ),
+          )
         else if (items.isEmpty)
           Container(
             width: double.infinity,
@@ -433,7 +474,7 @@ class _CheckoutState extends State<Checkout> {
             child: imagePath.isEmpty
                 ? Icon(Icons.inventory_2_outlined,
                     color: MyTheme.medium_grey, size: 23.sp)
-                : FadeInImage.assetNetwork(
+                : AppNetworkImage(
                     placeholder: 'assets/placeholder.png',
                     image: imageUrl,
                     fit: BoxFit.contain,
@@ -565,7 +606,13 @@ class _CheckoutState extends State<Checkout> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: MyTheme.accent_color,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: MyTheme.accent_color.withOpacity(.3),
+                  // While the order is being placed the button stays in full
+                  // colour with a spinner, so it reads as "working", not as
+                  // "disabled".
+                  disabledBackgroundColor: _isPlacingOrder
+                      ? MyTheme.accent_color.withOpacity(.85)
+                      : MyTheme.accent_color.withOpacity(.3),
+                  disabledForegroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                   elevation: 2,
@@ -579,7 +626,9 @@ class _CheckoutState extends State<Checkout> {
                         widget.manual_payment_from_order_details == true
                     ? null
                     : onPressPlaceOrderOrProceed,
-                icon: const Icon(Icons.arrow_forward_rounded),
+                icon: _isPlacingOrder
+                    ? const ButtonLoader(size: 18)
+                    : const Icon(Icons.arrow_forward_rounded),
                 label: Text(
                   _isPlacingOrder
                       ? 'Placing order…'

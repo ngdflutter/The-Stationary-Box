@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/screens/product_details.dart';
@@ -106,9 +107,9 @@ class _ProductCardState extends State<ProductCard> {
                 child: Container(
                   color: const Color(0xfff0f1f8),
                   padding: EdgeInsets.all(1.w),
-                  child: FadeInImage.assetNetwork(
+                  child: AppNetworkImage(
                     placeholder: 'assets/placeholder.png',
-                    image: AppConfig.BASE_PATH + widget.image!,
+                    image: AppConfig.BASE_PATH + (widget.image ?? ''),
                     fit: BoxFit.contain,
                     imageErrorBuilder: (context, error, stackTrace) =>
                         Image.asset('assets/placeholder.png',
@@ -126,7 +127,7 @@ class _ProductCardState extends State<ProductCard> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      widget.name!,
+                      (widget.name ?? ''),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 2,
                       style: TextStyle(
@@ -145,7 +146,7 @@ class _ProductCardState extends State<ProductCard> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                widget.main_price!,
+                                (widget.main_price ?? ''),
                                 overflow: TextOverflow.ellipsis,
                                 maxLines: 1,
                                 style: TextStyle(
@@ -154,9 +155,9 @@ class _ProductCardState extends State<ProductCard> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              if (widget.has_discount!)
+                              if ((widget.has_discount ?? false))
                                 Text(
-                                  widget.stroked_price!,
+                                  (widget.stroked_price ?? ''),
                                   overflow: TextOverflow.ellipsis,
                                   maxLines: 1,
                                   style: TextStyle(

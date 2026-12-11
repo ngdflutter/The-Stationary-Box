@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
-import 'package:active_ecommerce_flutter/ui_elements/product_card.dart';
 import 'package:active_ecommerce_flutter/repositories/product_repository.dart';
-import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
-import 'package:active_ecommerce_flutter/helpers/string_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
-import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
-import '../l10n/app_localizations.dart';
+import 'package:active_ecommerce_flutter/ui_elements/paged_product_grid.dart';
+import 'package:responsive_sizer/responsive_sizer.dart';
 
 class FlashDealProducts extends StatefulWidget {
   FlashDealProducts({Key? key, this.flash_deal_id, this.flash_deal_name})
@@ -19,166 +16,65 @@ class FlashDealProducts extends StatefulWidget {
 }
 
 class _FlashDealProductsState extends State<FlashDealProducts> {
-  TextEditingController _searchController = new TextEditingController();
+  /// The endpoint returns every product of the deal at once, so searching
+  /// filters this list in memory instead of calling the server again.
+  List<dynamic>? _all;
 
-  Future<dynamic>? _future;
-
-  List<dynamic>? _searchList;
-  List<dynamic>? _fullList;
-  ScrollController? _scrollController;
-
-  @override
-  void initState() {
-    // TODO: implement initState
-    _future =
-        ProductRepository().getFlashDealProducts(id: widget.flash_deal_id!);
-    _searchList = [];
-    _fullList = [];
-    super.initState();
-  }
-
-  _buildSearchList(search_key) async {
-    _searchList!.clear();
-    print(_fullList!.length);
-
-    if (search_key.isEmpty) {
-      _searchList!.addAll(_fullList!);
-      setState(() {});
-      //print("_searchList.length on empty " + _searchList.length.toString());
-      //print("_fullList.length on empty " + _fullList.length.toString());
-    } else {
-      for (var i = 0; i < _fullList!.length; i++) {
-        if (StringHelper().stringContains(_fullList![i].name, search_key)) {
-          _searchList!.add(_fullList![i]);
-          setState(() {});
-        }
-      }
-
-      //print("_searchList.length with txt " + _searchList.length.toString());
-      //print("_fullList.length with txt " + _fullList.length.toString());
+  Future<ProductPage> _fetch(int page, String query) async {
+    // An empty query means first load, pull-to-refresh or a cleared search:
+    // get fresh data. A search reuses what is already downloaded.
+    if (_all == null || query.isEmpty) {
+      final response = await ProductRepository()
+          .getFlashDealProducts(id: widget.flash_deal_id ?? 0);
+      _all = List<dynamic>.from(response.products ?? []);
     }
+    final needle = query.toLowerCase();
+    final items = needle.isEmpty
+        ? _all!
+        : _all!
+            .where((p) =>
+                (p.name ?? '').toString().toLowerCase().contains(needle))
+            .toList();
+    return ProductPage(items, items.length);
   }
 
   @override
   Widget build(BuildContext context) {
+    final name = widget.flash_deal_name ?? '';
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: Colors.white,
-        appBar: buildAppBar(context),
-        body: buildProductList(context),
-      ),
-    );
-  }
-
-  bool shouldProductBoxBeVisible(product_name, search_key) {
-    if (search_key == "") {
-      return true; //do not check if the search key is empty
-    }
-    return StringHelper().stringContains(product_name, search_key);
-  }
-
-  AppBar buildAppBar(BuildContext context) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      toolbarHeight: 75,
-      /*bottom: PreferredSize(
-          child: Container(
-            color: MyTheme.textfield_grey,
-            height: 1.0,
+        backgroundColor: const Color(0xfff7f8fc),
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          scrolledUnderElevation: 0,
+          elevation: 0.0,
+          titleSpacing: 0,
+          leading: IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
-          preferredSize: Size.fromHeight(4.0)),*/
-      leading: Builder(
-        builder: (context) => IconButton(
-          icon: Icon(Icons.arrow_back, color: MyTheme.dark_grey),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      title: Container(
-          width: 250,
-          child: TextField(
-            controller: _searchController,
-            onChanged: (txt) {
-              print(txt);
-              _buildSearchList(txt);
-              // print(_searchList.toString());
-              // print(_searchList.length);
-            },
-            onTap: () {},
-            autofocus: true,
-            decoration: InputDecoration(
-                hintText:
-                    "${AppLocalizations.of(context)!.flash_deal_products_screen_search_products_from} : " +
-                        widget.flash_deal_name!,
-                hintStyle:
-                    TextStyle(fontSize: 14.0, color: MyTheme.textfield_grey),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: MyTheme.white, width: 0.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: MyTheme.white, width: 0.0),
-                ),
-                contentPadding: EdgeInsets.all(0.0)),
-          )),
-      elevation: 0.0,
-      titleSpacing: 0,
-      actions: <Widget>[
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 0.0, horizontal: 0.0),
-          child: IconButton(
-            icon: Icon(Icons.search, color: MyTheme.dark_grey),
-            onPressed: () {},
+          title: Text(
+            name.isEmpty ? 'Flash deal' : name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: MyTheme.accent_color,
+              fontSize: 17.sp,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
-      ],
+        body: PagedProductGrid(
+          searchHint: name.isEmpty ? 'Search deal products' : 'Search in $name',
+          emptyIcon: Icons.flash_off_rounded,
+          emptyTitle: 'No products in this deal',
+          emptySubtitle: 'This deal may have ended. Check back soon.',
+          fetchPage: _fetch,
+        ),
+      ),
     );
-  }
-
-  buildProductList(context) {
-    return FutureBuilder(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            //snapshot.hasError
-            //print("product error");
-            //print(snapshot.error.toString());
-            return Container();
-          } else if (snapshot.hasData) {
-            var productResponse = snapshot.data;
-            if (_fullList!.length == 0) {
-              _fullList!.addAll(productResponse.products);
-              _searchList!.addAll(productResponse.products);
-              //print('xcalled');
-            }
-
-            //print('called');
-
-            return SingleChildScrollView(
-              child: GridView.builder(
-                // 2
-                //addAutomaticKeepAlives: true,
-                itemCount: _searchList!.length,
-                controller: _scrollController,
-                gridDelegate: productGridDelegate(),
-                padding: EdgeInsets.all(16),
-                physics: NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                itemBuilder: (context, index) {
-                  // 3
-                  return ProductCard(
-                      id: _searchList![index].id,
-                      image: _searchList![index].thumbnail_image,
-                      name: _searchList![index].name,
-                      main_price: _searchList![index].main_price,
-                      stroked_price: _searchList![index].stroked_price,
-                      has_discount: _searchList![index].has_discount);
-                },
-              ),
-            );
-          } else {
-            return ShimmerHelper()
-                .buildProductGridShimmer(scontroller: _scrollController);
-          }
-        });
   }
 }

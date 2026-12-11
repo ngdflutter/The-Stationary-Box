@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import 'package:active_ecommerce_flutter/screens/seller_details.dart';
@@ -12,17 +14,13 @@ import 'package:active_ecommerce_flutter/repositories/brand_repository.dart';
 import 'package:active_ecommerce_flutter/repositories/shop_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/reg_ex_inpur_formatter.dart';
 import 'package:active_ecommerce_flutter/repositories/product_repository.dart';
-import 'package:active_ecommerce_flutter/helpers/shimmer_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/responsive_layout.dart';
-import 'package:active_ecommerce_flutter/repositories/search_repository.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
-import 'package:flutter_async_autocomplete/flutter_async_autocomplete.dart';
+import 'package:shimmer/shimmer.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:one_context/one_context.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
-
-import '../data_model/search_suggestion_response.dart';
 
 class WhichFilter {
   String? option_key;
@@ -47,28 +45,71 @@ class Filter extends StatefulWidget {
     Key? key,
     this.selected_filter = "product",
     this.isMainTab = false,
+    this.autofocusSearch = false,
   }) : super(key: key);
 
   final String selected_filter;
   final bool isMainTab;
 
+  /// Open with the keyboard up (when coming from a search box).
+  final bool autofocusSearch;
+
   @override
   _FilterState createState() => _FilterState();
+}
+
+/// One page of results from any of the three lists.
+class _Page {
+  _Page(this.items, this.total);
+  final List<dynamic> items;
+  final int total;
+}
+
+/// A paged list (products, brands or sellers) plus the state the screen needs
+/// to show it: first-load shimmer, "loading more", errors, and a generation
+/// number so a response that belongs to an older search is ignored.
+class _PagedResults {
+  final List<dynamic> items = [];
+  final ScrollController controller = ScrollController();
+
+  /// The next page to request.
+  int page = 1;
+  int total = 0;
+  bool loading = false;
+  bool failed = false;
+
+  /// True once a response arrived for the current query.
+  bool loadedOnce = false;
+  int generation = 0;
+
+  bool get hasMore => items.length < total;
+
+  /// Page 1 is loading while older results are still on screen.
+  bool get isRefreshing => loading && page == 1 && items.isNotEmpty;
+
+  /// Starts again from page 1. Old items stay visible until the new first
+  /// page arrives (unless [clear]), so the grid does not flash while typing.
+  void restart({bool clear = false}) {
+    generation++;
+    page = 1;
+    loading = false;
+    failed = false;
+    if (clear) {
+      items.clear();
+      total = 0;
+      loadedOnce = false;
+    }
+  }
 }
 
 class _FilterState extends State<Filter> {
   final _amountValidator = RegExInputFormatter.withRegex(
       '^\$|^(0|([1-9][0-9]{0,}))(\\.[0-9]{0,})?\$');
 
-  ScrollController _productScrollController = ScrollController();
-  ScrollController _brandScrollController = ScrollController();
-  ScrollController _shopScrollController = ScrollController();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final GlobalKey<ScaffoldState> _scaffoldKey = new GlobalKey<ScaffoldState>();
-
-  ScrollController? _scrollController;
   WhichFilter? _selectedFilter;
-  String? _givenSelectedFilterOptionKey; // may be it can come from another page
+  String? _givenSelectedFilterOptionKey; // may come from another page
   var _selectedSort = "";
 
   List<WhichFilter> _which_filter_list = WhichFilter.getWhichFilterList();
@@ -76,9 +117,10 @@ class _FilterState extends State<Filter> {
   List<dynamic> _selectedCategories = [];
   List<dynamic> _selectedBrands = [];
 
-  final TextEditingController _searchController = new TextEditingController();
-  final TextEditingController _minPriceController = new TextEditingController();
-  final TextEditingController _maxPriceController = new TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  final TextEditingController _minPriceController = TextEditingController();
+  final TextEditingController _maxPriceController = TextEditingController();
 
   //--------------------
   List<dynamic> _filterBrandList = [];
@@ -86,60 +128,70 @@ class _FilterState extends State<Filter> {
   List<dynamic> _filterCategoryList = [];
   bool _filteredCategoriesCalled = false;
 
-  List<dynamic> _searchSuggestionList = [];
-
   //----------------------------------------
+  // Search runs by itself a short moment after the user stops typing.
+  static const Duration _searchDelay = Duration(milliseconds: 400);
+  Timer? _searchDebounce;
   String _searchKey = "";
 
-  List<dynamic> _productList = [];
-  bool _isProductInitial = true;
-  int _productPage = 1;
-  int _totalProductData = 0;
-  bool _showProductLoadingContainer = false;
+  final _PagedResults _products = _PagedResults();
+  final _PagedResults _brands = _PagedResults();
+  final _PagedResults _shops = _PagedResults();
 
-  List<dynamic> _brandList = [];
-  bool _isBrandInitial = true;
-  int _brandPage = 1;
-  int _totalBrandData = 0;
-  bool _showBrandLoadingContainer = false;
+  String get _mode => _selectedFilter?.option_key ?? 'product';
 
-  List<dynamic> _shopList = [];
-  bool _isShopInitial = true;
-  int _shopPage = 1;
-  int _totalShopData = 0;
-  bool _showShopLoadingContainer = false;
+  _PagedResults get _current {
+    switch (_mode) {
+      case 'brands':
+        return _brands;
+      case 'sellers':
+        return _shops;
+      default:
+        return _products;
+    }
+  }
 
   //----------------------------------------
 
   fetchFilteredBrands() async {
-    var filteredBrandResponse = await BrandRepository().getFilterPageBrands();
-    _filterBrandList.addAll(filteredBrandResponse.brands!);
+    try {
+      var filteredBrandResponse = await BrandRepository().getFilterPageBrands();
+      _filterBrandList.addAll(filteredBrandResponse.brands ?? []);
+    } catch (e) {
+      debugPrint('Filter brands failed: $e');
+    }
     _filteredBrandsCalled = true;
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   fetchFilteredCategories() async {
-    var filteredCategoriesResponse =
-        await CategoryRepository().getFilterPageCategories();
-    _filterCategoryList.addAll(filteredCategoriesResponse.categories!);
+    try {
+      var filteredCategoriesResponse =
+          await CategoryRepository().getFilterPageCategories();
+      _filterCategoryList.addAll(filteredCategoriesResponse.categories ?? []);
+    } catch (e) {
+      debugPrint('Filter categories failed: $e');
+    }
     _filteredCategoriesCalled = true;
-    setState(() {});
+    if (mounted) setState(() {});
   }
-
-  bool _showLoadingContainer = false;
 
   @override
   void initState() {
-    init();
     super.initState();
+    init();
   }
 
   @override
   void dispose() {
-    // TODO: implement dispose
-    _productScrollController.dispose();
-    _brandScrollController.dispose();
-    _shopScrollController.dispose();
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    _minPriceController.dispose();
+    _maxPriceController.dispose();
+    _products.controller.dispose();
+    _brands.controller.dispose();
+    _shops.controller.dispose();
     super.dispose();
   }
 
@@ -160,181 +212,152 @@ class _FilterState extends State<Filter> {
     fetchFilteredCategories();
     fetchFilteredBrands();
 
-    if (_selectedFilter!.option_key == "sellers") {
-      fetchShopData();
-    } else if (_selectedFilter!.option_key == "brands") {
-      fetchBrandData();
-    } else {
-      fetchProductData();
+    _fetch(_current);
+
+    // Load the next page a little before the user reaches the bottom.
+    for (final list in [_products, _brands, _shops]) {
+      list.controller.addListener(() {
+        if (!list.controller.hasClients) return;
+        final position = list.controller.position;
+        if (position.pixels < position.maxScrollExtent - 400) return;
+        if (list.loading || list.failed || !list.hasMore) return;
+        _fetch(list);
+      });
     }
-
-    //set scroll listeners
-
-    _productScrollController.addListener(() {
-      if (_productScrollController.position.pixels ==
-          _productScrollController.position.maxScrollExtent) {
-        setState(() {
-          _productPage++;
-        });
-        _showProductLoadingContainer = true;
-        fetchProductData();
-      }
-    });
-
-    _brandScrollController.addListener(() {
-      if (_brandScrollController.position.pixels ==
-          _brandScrollController.position.maxScrollExtent) {
-        setState(() {
-          _brandPage++;
-        });
-        _showBrandLoadingContainer = true;
-        fetchBrandData();
-      }
-    });
-
-    _shopScrollController.addListener(() {
-      if (_shopScrollController.position.pixels ==
-          _shopScrollController.position.maxScrollExtent) {
-        setState(() {
-          _shopPage++;
-        });
-        _showShopLoadingContainer = true;
-        fetchShopData();
-      }
-    });
   }
 
-  fetchProductData() async {
-    //print("sc:"+_selectedCategories.join(",").toString());
-    //print("sb:"+_selectedBrands.join(",").toString());
-    var productResponse = await ProductRepository().getFilteredProducts(
-        page: _productPage,
+  //---------------------------------------- loading
+
+  Future<_Page> _requestProducts(int page) async {
+    final response = await ProductRepository().getFilteredProducts(
+        page: page,
         name: _searchKey,
         sort_key: _selectedSort,
-        brands: _selectedBrands.join(",").toString(),
-        categories: _selectedCategories.join(",").toString(),
-        max: _maxPriceController.text.toString(),
-        min: _minPriceController.text.toString());
-
-    _productList.addAll(productResponse.products!);
-    _isProductInitial = false;
-    _totalProductData = productResponse.meta!.total!;
-    _showProductLoadingContainer = false;
-    setState(() {});
+        brands: _selectedBrands.join(","),
+        categories: _selectedCategories.join(","),
+        max: _maxPriceController.text.trim(),
+        min: _minPriceController.text.trim());
+    final items = response.products ?? [];
+    return _Page(items, response.meta?.total ?? items.length);
   }
 
-  resetProductList() {
-    _productList.clear();
-    _isProductInitial = true;
-    _totalProductData = 0;
-    _productPage = 1;
-    _showProductLoadingContainer = false;
-    setState(() {});
+  Future<_Page> _requestBrands(int page) async {
+    final response =
+        await BrandRepository().getBrands(page: page, name: _searchKey);
+    final items = response.brands ?? [];
+    return _Page(items, response.meta?.total ?? items.length);
   }
 
-  fetchBrandData() async {
-    var brandResponse =
-        await BrandRepository().getBrands(page: _brandPage, name: _searchKey);
-    _brandList.addAll(brandResponse.brands!);
-    _isBrandInitial = false;
-    _totalBrandData = brandResponse.meta!.total!;
-    _showBrandLoadingContainer = false;
-    setState(() {});
+  Future<_Page> _requestShops(int page) async {
+    final response =
+        await ShopRepository().getShops(page: page, name: _searchKey);
+    final items = response.shops ?? [];
+    return _Page(items, response.meta?.total ?? items.length);
   }
 
-  resetBrandList() {
-    _brandList.clear();
-    _isBrandInitial = true;
-    _totalBrandData = 0;
-    _brandPage = 1;
-    _showBrandLoadingContainer = false;
-    setState(() {});
-  }
+  /// Loads the next page of [list]. A response that arrives after the list
+  /// was restarted (a newer search, filter or refresh) is dropped.
+  Future<void> _fetch(_PagedResults list) async {
+    if (list.loading) return;
+    final generation = list.generation;
+    final page = list.page;
+    final request = identical(list, _brands)
+        ? _requestBrands
+        : identical(list, _shops)
+            ? _requestShops
+            : _requestProducts;
 
-  fetchShopData() async {
-    var shopResponse =
-        await ShopRepository().getShops(page: _shopPage, name: _searchKey);
-    _shopList.addAll(shopResponse.shops!);
-    _isShopInitial = false;
-    _totalShopData = shopResponse.meta!.total!;
-    _showShopLoadingContainer = false;
-    print("total${_totalShopData}");
-    print("lenth${_shopList.length}");
-    //print("_shopPage:" + _shopPage.toString());
-    //print("_totalShopData:" + _totalShopData.toString());
-    setState(() {});
-  }
+    list.loading = true;
+    list.failed = false;
+    if (mounted) setState(() {});
 
-  reset() {
-    _searchSuggestionList.clear();
-    setState(() {});
-  }
-
-  resetShopList() {
-    _shopList.clear();
-    _isShopInitial = true;
-    _totalShopData = 0;
-    _shopPage = 1;
-    _showShopLoadingContainer = false;
-    setState(() {});
-  }
-
-  Future<void> _onProductListRefresh() async {
-    reset();
-    resetProductList();
-    fetchProductData();
-  }
-
-  Future<void> _onBrandListRefresh() async {
-    reset();
-    resetBrandList();
-    fetchBrandData();
-  }
-
-  Future<void> _onShopListRefresh() async {
-    reset();
-    resetShopList();
-    fetchShopData();
-  }
-
-  _applyProductFilter() {
-    reset();
-    resetProductList();
-    fetchProductData();
-  }
-
-  _onSearchSubmit() {
-    reset();
-    if (_selectedFilter!.option_key == "sellers") {
-      resetShopList();
-      fetchShopData();
-    } else if (_selectedFilter!.option_key == "brands") {
-      resetBrandList();
-      fetchBrandData();
-    } else {
-      resetProductList();
-      fetchProductData();
+    try {
+      final result = await request(page);
+      if (!mounted || generation != list.generation) return;
+      setState(() {
+        if (page == 1) list.items.clear();
+        list.items.addAll(result.items);
+        list.total = result.total;
+        list.page = page + 1;
+        list.loadedOnce = true;
+        list.loading = false;
+      });
+      if (page == 1 &&
+          list.controller.hasClients &&
+          list.controller.offset > 0) {
+        list.controller.jumpTo(0);
+      }
+    } catch (e) {
+      debugPrint('Filter "$_mode" page $page failed: $e');
+      if (!mounted || generation != list.generation) return;
+      setState(() {
+        list.loading = false;
+        list.failed = true;
+      });
     }
   }
 
-  _onSortChange() {
-    reset();
-    resetProductList();
-    fetchProductData();
+  /// Starts [list] again from page 1 with the current search and filters.
+  Future<void> _reload(_PagedResults list, {bool clear = false}) {
+    list.restart(clear: clear);
+    return _fetch(list);
   }
 
-  _onWhichFilterChange() {
-    if (_selectedFilter!.option_key == "sellers") {
-      resetShopList();
-      fetchShopData();
-    } else if (_selectedFilter!.option_key == "brands") {
-      resetBrandList();
-      fetchBrandData();
-    } else {
-      resetProductList();
-      fetchProductData();
+  // Kept for the existing callers in this file.
+  fetchProductData() => _fetch(_products);
+  fetchBrandData() => _fetch(_brands);
+  fetchShopData() => _fetch(_shops);
+
+  Future<void> _onProductListRefresh() => _reload(_products);
+  Future<void> _onBrandListRefresh() => _reload(_brands);
+  Future<void> _onShopListRefresh() => _reload(_shops);
+
+  _applyProductFilter() => _reload(_products);
+
+  _onSearchSubmit() => _reload(_current);
+
+  _onSortChange() => _reload(_products);
+
+  _onWhichFilterChange() => _reload(_current);
+
+  //---------------------------------------- search
+
+  void _onSearchChanged(String text) {
+    setState(() {}); // refresh the clear button
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(_searchDelay, () => _applySearch(text));
+  }
+
+  void _applySearch(String text) {
+    _searchDebounce?.cancel();
+    final key = text.trim();
+    if (key == _searchKey) return;
+    _searchKey = key;
+    _onSearchSubmit();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    _applySearch('');
+    setState(() {});
+  }
+
+  String get _searchHint {
+    switch (_mode) {
+      case 'brands':
+        return 'Search brands';
+      case 'sellers':
+        return 'Search sellers';
+      default:
+        return 'Search products';
     }
   }
+
+  bool get _hasActiveProductFilters =>
+      _selectedCategories.isNotEmpty ||
+      _selectedBrands.isNotEmpty ||
+      _minPriceController.text.trim().isNotEmpty ||
+      _maxPriceController.text.trim().isNotEmpty;
 
   List<DropdownMenuItem<WhichFilter>> buildDropdownWhichFilterItems(
       List which_filter_list) {
@@ -350,53 +373,10 @@ class _FilterState extends State<Filter> {
     return items;
   }
 
-  // Container buildProductLoadingContainer() {
-  //   return Container(
-  //     height: _showProductLoadingContainer ? 36 : 0,
-  //     width: double.infinity,
-  //     color: Colors.white,
-  //     child: Center(
-  //       child: Text(_totalProductData == _productList.length
-  //           ? AppLocalizations.of(context).common_no_more_products
-  //           : AppLocalizations.of(context).common_loading_more_products),
-  //     ),
-  //   );
-  // }
-  Widget buildProductLoadingContainer() => const SizedBox.shrink();
-
-  Container buildBrandLoadingContainer() {
-    return Container(
-      height: _showBrandLoadingContainer ? 36 : 0,
-      width: double.infinity,
-      color: Colors.white,
-      child: Center(
-        child: Text(_totalBrandData == _brandList.length
-            ? AppLocalizations.of(context)!.common_no_more_brands
-            : AppLocalizations.of(context)!.common_loading_more_brands),
-      ),
-    );
-  }
-
-  Container buildShopLoadingContainer() {
-    return Container(
-      height: _showShopLoadingContainer ? 36 : 0,
-      width: double.infinity,
-      color: Colors.white,
-      child: Center(
-        child: Text(_totalShopData == _shopList.length
-            ? AppLocalizations.of(context)!.common_no_more_shops
-            : AppLocalizations.of(context)!.common_loading_more_shops),
-      ),
-    );
-  }
-
   //--------------------
 
   @override
   Widget build(BuildContext context) {
-    /*print(_appBar.preferredSize.height.toString()+" Appbar height");
-    print(kToolbarHeight.toString()+" kToolbarHeight height");
-    print(MediaQuery.of(context).padding.top.toString() +" MediaQuery.of(context).padding.top");*/
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
@@ -405,111 +385,201 @@ class _FilterState extends State<Filter> {
         key: _scaffoldKey,
         backgroundColor: const Color(0xfff7f8fc),
         appBar: buildAppBar(context),
-        body: Stack(clipBehavior: Clip.none, children: [
-          _selectedFilter!.option_key == 'product'
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: _mode == 'product'
               ? buildProductList()
-              : (_selectedFilter!.option_key == 'brands'
-                  ? buildBrandList()
-                  : buildShopList()),
-          Align(
-              alignment: Alignment.bottomCenter,
-              child: _selectedFilter!.option_key == 'product'
-                  ? buildProductLoadingContainer()
-                  : (_selectedFilter!.option_key == 'brands'
-                      ? buildBrandLoadingContainer()
-                      : buildShopLoadingContainer()))
-        ]),
+              : (_mode == 'brands' ? buildBrandList() : buildShopList()),
+        ),
       ),
     );
   }
 
   AppBar buildAppBar(BuildContext context) {
+    final refreshing = _current.isRefreshing;
     return AppBar(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.white,
       elevation: 0,
-      toolbarHeight: kToolbarHeight,
+      scrolledUnderElevation: 0,
+      toolbarHeight: 64,
       automaticallyImplyLeading: false,
       leadingWidth: 0,
       titleSpacing: 0,
       title: buildTopAppbar(context),
+      // A non-empty actions list stops the AppBar from auto-adding its own
+      // end-drawer (filter) button, which duplicated the left menu icon and
+      // the bottom "Filter" button. The filter panel is opened from the
+      // bottom toolbar instead.
+      actions: const [SizedBox.shrink()],
       bottom: PreferredSize(
-        preferredSize: Size.fromHeight(7.1.h),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 1.w, vertical: .3.h),
-          child: buildBottomAppBar(context),
+        preferredSize: Size.fromHeight(6.6.h + 3),
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(3.w, 0, 3.w, 1.h),
+              child: buildBottomAppBar(context),
+            ),
+            // Thin bar while a new search runs over the current results.
+            SizedBox(
+              height: 3,
+              child: refreshing
+                  ? LinearProgressIndicator(
+                      minHeight: 3,
+                      color: MyTheme.accent_color,
+                      backgroundColor: MyTheme.soft_accent_color,
+                    )
+                  : Divider(
+                      height: 3,
+                      thickness: 1,
+                      color: const Color(0xffe8ecf3),
+                    ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Row buildBottomAppBar(BuildContext context) {
-    final productMode = _selectedFilter?.option_key == 'product';
-    return Row(
-      children: [
-        Expanded(
-          child: _buildFilterControl(
-            icon: Icons.category_outlined,
-            label: _selectedFilter?.name ?? 'Product',
-            onTap: () async {
-              final selected = await showModalBottomSheet<WhichFilter>(
-                context: context,
-                backgroundColor: Colors.transparent,
-                builder: (_) => _buildFilterTypeSheet(context),
-              );
-              if (selected != null) {
-                setState(() => _selectedFilter = selected);
-                _onWhichFilterChange();
-              }
-            },
+  Widget buildBottomAppBar(BuildContext context) {
+    final productMode = _mode == 'product';
+    final modeIcon = _mode == 'brands'
+        ? Icons.sell_outlined
+        : _mode == 'sellers'
+            ? Icons.storefront_outlined
+            : Icons.inventory_2_outlined;
+
+    return SizedBox(
+      height: 5.6.h,
+      child: Row(
+        children: [
+          Expanded(
+            flex: productMode ? 1 : 3,
+            child: _buildFilterControl(
+              icon: modeIcon,
+              label: _selectedFilter?.name ?? 'Product',
+              trailing: Icons.expand_more_rounded,
+              highlighted: true,
+              onTap: () async {
+                FocusScope.of(context).unfocus();
+                final selected = await showModalBottomSheet<WhichFilter>(
+                  context: context,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => _buildFilterTypeSheet(context),
+                );
+                if (selected != null &&
+                    selected.option_key != _selectedFilter?.option_key) {
+                  setState(() => _selectedFilter = selected);
+                  _onWhichFilterChange();
+                }
+              },
+            ),
           ),
-        ),
-        Expanded(
-          child: _buildFilterControl(
-            icon: Icons.tune_rounded,
-            label: AppLocalizations.of(context)!.filter_screen_filter,
-            enabled: productMode,
-            onTap: productMode
-                ? () => _scaffoldKey.currentState!.openEndDrawer()
-                : null,
-          ),
-        ),
-        Expanded(
-          child: _buildFilterControl(
-            icon: Icons.swap_vert_rounded,
-            label: 'Sort',
-            enabled: productMode,
-            onTap: productMode ? _showSortDialog : null,
-          ),
-        ),
-      ],
+          if (productMode) ...[
+            SizedBox(width: 2.w),
+            Expanded(
+              child: _buildFilterControl(
+                icon: Icons.tune_rounded,
+                label: AppLocalizations.of(context)!.filter_screen_filter,
+                showDot: _hasActiveProductFilters,
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  _scaffoldKey.currentState!.openEndDrawer();
+                },
+              ),
+            ),
+            SizedBox(width: 2.w),
+            Expanded(
+              child: _buildFilterControl(
+                icon: Icons.swap_vert_rounded,
+                label: 'Sort',
+                showDot: _selectedSort.isNotEmpty,
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  _showSortDialog();
+                },
+              ),
+            ),
+          ] else ...[
+            SizedBox(width: 3.w),
+            Expanded(
+              flex: 2,
+              child: Text(
+                _resultSummary(_current, _mode == 'brands' ? 'brand' : 'seller'),
+                textAlign: TextAlign.end,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: MyTheme.medium_grey,
+                  fontSize: 12.5.sp,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
+  }
+
+  /// "24 brands", "3 results for “pen”", or empty while nothing is loaded.
+  String _resultSummary(_PagedResults list, String noun) {
+    if (!list.loadedOnce || list.failed && list.items.isEmpty) return '';
+    final total = list.total;
+    if (_searchKey.isNotEmpty) {
+      return '$total ${total == 1 ? 'result' : 'results'} for “$_searchKey”';
+    }
+    return '$total ${total == 1 ? noun : '${noun}s'}';
   }
 
   Widget _buildFilterControl({
     required IconData icon,
     required String label,
     required VoidCallback? onTap,
-    bool enabled = true,
+    IconData? trailing,
+    bool highlighted = false,
+    bool showDot = false,
   }) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: .8.w),
+    return Material(
+      color: highlighted ? MyTheme.soft_accent_color : Colors.white,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          height: 6.5.h,
+          padding: EdgeInsets.symmetric(horizontal: 2.5.w),
           decoration: BoxDecoration(
-            color: Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xffc4c9d8), width: .7),
+            border: Border.all(
+              color: highlighted
+                  ? MyTheme.accent_color.withOpacity(.25)
+                  : const Color(0xffdfe4ee),
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon,
-                  color: enabled ? MyTheme.accent_color : MyTheme.medium_grey,
-                  size: 5.w),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(icon, color: MyTheme.accent_color, size: 5.w),
+                  if (showDot)
+                    Positioned(
+                      right: -3,
+                      top: -2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: const Color(0xffee7b22),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               SizedBox(width: 1.5.w),
               Flexible(
                 child: Text(
@@ -517,12 +587,16 @@ class _FilterState extends State<Filter> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: enabled ? MyTheme.font_grey : MyTheme.medium_grey,
+                    color: highlighted ? MyTheme.accent_color : MyTheme.font_grey,
                     fontSize: 13.5.sp,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              if (trailing != null) ...[
+                SizedBox(width: .5.w),
+                Icon(trailing, color: MyTheme.accent_color, size: 5.w),
+              ],
             ],
           ),
         ),
@@ -579,7 +653,7 @@ class _FilterState extends State<Filter> {
               return _buildSheetChoiceRow(
                 icon: item.option_key == 'product'
                     ? Icons.inventory_2_outlined
-                    : item.option_key == 'seller'
+                    : item.option_key == 'sellers'
                         ? Icons.storefront_outlined
                         : Icons.sell_outlined,
                 title: item.name!,
@@ -1055,156 +1129,103 @@ class _FilterState extends State<Filter> {
       ],
     ); */
 
-  Row buildTopAppbar(BuildContext context) {
-    return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          widget.isMainTab
-              ? Builder(
-                  builder: (context) => IconButton(
-                    tooltip:
-                        MaterialLocalizations.of(context).openAppDrawerTooltip,
-                    icon: Icon(Icons.menu_rounded, color: MyTheme.accent_color),
-                    onPressed: () => Scaffold.of(context).openDrawer(),
-                  ),
-                )
-              : IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-          SizedBox(
-            width: MediaQuery.of(context).size.width * .6,
-            child: Container(
-              child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: .4.h),
-                  child: AsyncAutocomplete(
-                    asyncSuggestions: (pattern) async {
-                      final query = pattern.trim();
-                      if (query.isEmpty) return <SearchSuggestionResponse>[];
+  Widget buildTopAppbar(BuildContext context) {
+    return Row(children: <Widget>[
+      widget.isMainTab
+          ? Builder(
+              builder: (context) => IconButton(
+                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+                icon: Icon(Icons.menu_rounded, color: MyTheme.accent_color),
+                onPressed: () => Scaffold.of(context).openDrawer(),
+              ),
+            )
+          : IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: Icon(Icons.arrow_back, color: MyTheme.accent_color),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+      Expanded(child: _buildSearchField()),
+      SizedBox(width: 3.w),
+    ]);
+  }
 
-                      return SearchRepository().getSearchSuggestionListResponse(
-                        query_key: query,
-                        type: _selectedFilter?.option_key ?? 'product',
-                      );
-                    },
-                    progressIndicatorBuilder: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: MyTheme.accent_color,
-                      ),
-                    ),
-                    suggestionBackgroundColor: Colors.white,
-                    /*loadingBuilder: (context) {
-                      return Container(
-                        height: 50,
-                        child: Center(
-                            child: Text(
-                                AppLocalizations.of(context)!
-                                    .filter_screen_loading_suggestions,
-                                style: TextStyle(color: MyTheme.medium_grey))),
-                      );
-                    },*/
-                    suggestionBuilder: (suggestion) {
-                      //print(suggestion.toString());
-                      var subtitle =
-                          "${AppLocalizations.of(context)!.filter_screen_searched_for} ${suggestion.count} ${AppLocalizations.of(context)!.filter_screen_times}";
-                      if (suggestion.type != "search") {
-                        subtitle =
-                            "${suggestion.type_string} ${AppLocalizations.of(context)!.filter_screen_found}";
-                      }
-                      return ListTile(
-                        dense: true,
-                        title: Text(
-                          suggestion.query!,
-                          style: TextStyle(
-                              color: suggestion.type != "search"
-                                  ? MyTheme.accent_color
-                                  : MyTheme.font_grey),
-                        ),
-                        subtitle: Text(subtitle,
-                            style: TextStyle(
-                                color: suggestion.type != "search"
-                                    ? MyTheme.font_grey
-                                    : MyTheme.medium_grey)),
-                      );
-                    },
-                    decoration: InputDecoration(
-                        hintText: AppLocalizations.of(context)!
-                            .filter_screen_search_here,
-                        hintStyle: TextStyle(
-                            fontSize: 12.0, color: MyTheme.textfield_grey),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide:
-                              BorderSide(color: MyTheme.white, width: 0.0),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderSide:
-                              BorderSide(color: MyTheme.white, width: 0.0),
-                        ),
-                        contentPadding: EdgeInsets.all(0.0)),
-                    controller: _searchController,
-                    onChanged: (value) {},
-                    onSubmitted: (txt) {
-                      _searchKey = txt;
-                      setState(() {});
-                      _onSearchSubmit();
-                    },
-                    /*emptyBuilder: (context) {
-                      return Container(
-                        height: 50,
-                        child: Center(
-                            child: Text(
-                                AppLocalizations.of(context)!
-                                    .filter_screen_no_suggestion_available,
-                                style: TextStyle(color: MyTheme.medium_grey))),
-                      );
-                    },*/
-                    /*builder: (context, controller, focusNode) {
-                      return TextField(
-                        onTap: () {},
-                        //autofocus: true,
-                        controller: _searchController,
-                        onSubmitted: (txt) {
-                          _searchKey = txt;
-                          setState(() {});
-                          _onSearchSubmit();
-                        },
-                        decoration: InputDecoration(
-                            hintText: AppLocalizations.of(context)!
-                                .filter_screen_search_here,
-                            hintStyle: TextStyle(
-                                fontSize: 12.0, color: MyTheme.textfield_grey),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: MyTheme.white, width: 0.0),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: MyTheme.white, width: 0.0),
-                            ),
-                            contentPadding: EdgeInsets.all(0.0)),
-                      );
-                    },*/
-                    onTapItem: (SearchSuggestionResponse value) {
-                      _searchController.text = value.query!;
-                      _searchKey = value.query!;
-                      setState(() {});
-                      _onSearchSubmit();
-                    },
-                  )),
+  Widget _buildSearchField() {
+    final hasText = _searchController.text.isNotEmpty;
+    final searching = _current.loading && _current.page == 1 && hasText;
+
+    Widget? suffix;
+    if (searching) {
+      suffix = Padding(
+        padding: const EdgeInsets.all(14),
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+              strokeWidth: 2.2, color: MyTheme.accent_color),
+        ),
+      );
+    } else if (hasText) {
+      suffix = IconButton(
+        tooltip: 'Clear search',
+        icon: Icon(Icons.close_rounded, color: MyTheme.medium_grey, size: 20),
+        onPressed: _clearSearch,
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: _searchFocusNode,
+      builder: (context, _) {
+        final focused = _searchFocusNode.hasFocus;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          height: 46,
+          decoration: BoxDecoration(
+            color: focused ? Colors.white : const Color(0xfff1f4f9),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: focused
+                  ? MyTheme.accent_color.withOpacity(.55)
+                  : Colors.transparent,
+              width: 1.2,
             ),
           ),
-          IconButton(
-              icon: Icon(Icons.search, color: MyTheme.dark_grey),
-              onPressed: () {
-                _searchKey = _searchController.text.toString();
-                setState(() {});
-                _onSearchSubmit();
-              }),
-        ]);
+          alignment: Alignment.center,
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            autofocus: widget.autofocusSearch,
+            textInputAction: TextInputAction.search,
+            textAlignVertical: TextAlignVertical.center,
+            cursorColor: MyTheme.accent_color,
+            onChanged: _onSearchChanged,
+            onSubmitted: _applySearch,
+            style: TextStyle(
+              color: MyTheme.font_grey,
+              fontSize: 14.5.sp,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              isCollapsed: true,
+              border: InputBorder.none,
+              hintText: _searchHint,
+              hintStyle: TextStyle(
+                color: MyTheme.medium_grey,
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w400,
+              ),
+              prefixIcon: Icon(Icons.search_rounded,
+                  color: focused ? MyTheme.accent_color : MyTheme.medium_grey,
+                  size: 22),
+              prefixIconConstraints:
+                  const BoxConstraints(minWidth: 44, minHeight: 44),
+              suffixIcon: suffix,
+              suffixIconConstraints:
+                  const BoxConstraints(minWidth: 44, minHeight: 44),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   buildFilterDrawer() {
@@ -1498,195 +1519,227 @@ class _FilterState extends State<Filter> {
     );
   }
 
-  Container buildProductList() {
-    return Container(
-      child: Column(
-        children: [
-          Expanded(
-            child: buildProductScrollableList(),
-          )
-        ],
+  Widget buildProductList() {
+    return _buildResults(
+      list: _products,
+      noun: 'product',
+      onRefresh: _onProductListRefresh,
+      delegate: productGridDelegate(),
+      padding: EdgeInsets.fromLTRB(3.w, 1.h, 3.w, 2.h),
+      emptyIcon: Icons.filter_alt_off_outlined,
+      emptyTitle: AppLocalizations.of(context)!.common_no_product_is_available,
+      emptySubtitle: 'Try changing your filters to discover more products.',
+      itemBuilder: (item) => ProductCard(
+          id: item.id,
+          image: item.thumbnail_image,
+          name: item.name,
+          main_price: item.main_price,
+          stroked_price: item.stroked_price,
+          has_discount: item.has_discount),
+    );
+  }
+
+  Widget buildBrandList() {
+    return _buildResults(
+      list: _brands,
+      noun: 'brand',
+      onRefresh: _onBrandListRefresh,
+      delegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 100.w >= 600 ? 5 : 3,
+        crossAxisSpacing: 3.w,
+        mainAxisSpacing: 3.w,
+        childAspectRatio: .8,
+      ),
+      padding: EdgeInsets.fromLTRB(4.w, 1.h, 4.w, 2.h),
+      emptyIcon: Icons.sell_outlined,
+      emptyTitle: AppLocalizations.of(context)!.common_no_brand_is_available,
+      itemBuilder: (item) => BrandSquareCard(
+        id: item.id,
+        image: item.logo,
+        name: item.name,
       ),
     );
   }
 
-  buildProductScrollableList() {
-    if (_isProductInitial && _productList.length == 0) {
-      return SingleChildScrollView(
-          child: ShimmerHelper()
-              .buildProductGridShimmer(scontroller: _scrollController));
-    } else if (_productList.length > 0) {
-      return RefreshIndicator(
-        color: Colors.white,
-        backgroundColor: MyTheme.accent_color,
-        onRefresh: _onProductListRefresh,
-        child: SingleChildScrollView(
-          controller: _productScrollController,
-          physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics()),
-          child: GridView.builder(
-                // 2
-                //addAutomaticKeepAlives: true,
-                itemCount: _productList.length,
-                controller: _scrollController,
-                gridDelegate: productGridDelegate(),
-                padding: EdgeInsets.all(16),
-                physics: NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                itemBuilder: (context, index) {
-                  // 3
-                  return ProductCard(
-                      id: _productList[index].id,
-                      image: _productList[index].thumbnail_image,
-                      name: _productList[index].name,
-                      main_price: _productList[index].main_price,
-                      stroked_price: _productList[index].stroked_price,
-                      has_discount: _productList[index].has_discount);
-                },
+  Widget buildShopList() {
+    return _buildResults(
+      list: _shops,
+      noun: 'seller',
+      onRefresh: _onShopListRefresh,
+      delegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 3.w,
+          mainAxisSpacing: 3.w,
+          childAspectRatio: 1),
+      padding: EdgeInsets.fromLTRB(3.w, 1.h, 3.w, 2.h),
+      emptyIcon: Icons.storefront_outlined,
+      emptyTitle: AppLocalizations.of(context)!.common_no_shop_is_available,
+      itemBuilder: (item) => GestureDetector(
+        onTap: () {
+          Navigator.push(context, MaterialPageRoute(builder: (context) {
+            return SellerDetails();
+          }));
+        },
+        child: ShopSquareCard(
+          id: item.id,
+          image: item.logo,
+          name: item.name,
+        ),
+      ),
+    );
+  }
+
+  /// Shared view for the three result grids: shimmer on first load, error
+  /// and empty states with an action, a lazily built grid, and a footer
+  /// for "loading more" / "that's all".
+  Widget _buildResults({
+    required _PagedResults list,
+    required String noun,
+    required Future<void> Function() onRefresh,
+    required SliverGridDelegate delegate,
+    required EdgeInsets padding,
+    required IconData emptyIcon,
+    required String emptyTitle,
+    String? emptySubtitle,
+    required Widget Function(dynamic item) itemBuilder,
+  }) {
+    // First load (or a new search that had nothing on screen): shimmer.
+    if (list.items.isEmpty && !list.failed && (list.loading || !list.loadedOnce)) {
+      return _buildGridShimmer(delegate, padding);
+    }
+
+    Widget body;
+    if (list.items.isEmpty) {
+      final searching = _searchKey.isNotEmpty;
+      body = SliverFillRemaining(
+        hasScrollBody: false,
+        child: list.failed
+            ? EmptyState(
+                icon: Icons.wifi_off_rounded,
+                title: 'Couldn’t load ${noun}s',
+                subtitle: 'Check your internet connection and try again.',
+                action: _buildStateButton(
+                    'Try again', Icons.refresh_rounded, () => _reload(list)),
+              )
+            : EmptyState(
+                icon: searching ? Icons.search_off_rounded : emptyIcon,
+                title: searching ? 'No ${noun}s found' : emptyTitle,
+                subtitle: searching
+                    ? 'Nothing matches “$_searchKey”. Try another name or check the spelling.'
+                    : emptySubtitle,
+                action: searching
+                    ? _buildStateButton(
+                        'Clear search', Icons.close_rounded, _clearSearch)
+                    : null,
+              ),
+      );
+    } else {
+      body = SliverPadding(
+        padding: padding,
+        sliver: SliverGrid(
+          gridDelegate: delegate,
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => itemBuilder(list.items[index]),
+            childCount: list.items.length,
           ),
         ),
       );
-    } else if (_totalProductData == 0) {
-      return EmptyState(
-        centered: true,
-        icon: Icons.filter_alt_off_outlined,
-        title: AppLocalizations.of(context)!.common_no_product_is_available,
-        subtitle: 'Try changing your filters to discover more products.',
-      );
-    } else {
-      return Container(); // should never be happening
     }
-  }
 
-  Container buildBrandList() {
-    return Container(
-      child: Column(
-        children: [
-          Expanded(
-            child: buildBrandScrollableList(),
-          )
-        ],
-      ),
-    );
-  }
-
-  buildBrandScrollableList() {
-    if (_isBrandInitial && _brandList.length == 0) {
-      return SingleChildScrollView(
-          child: ShimmerHelper()
-              .buildSquareGridShimmer(scontroller: _scrollController));
-    } else if (_brandList.length > 0) {
-      return RefreshIndicator(
-        color: Colors.white,
-        backgroundColor: MyTheme.accent_color,
-        onRefresh: _onBrandListRefresh,
-        child: SingleChildScrollView(
-          controller: _brandScrollController,
-          physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics()),
-          child: GridView.builder(
-                // 2
-                //addAutomaticKeepAlives: true,
-                itemCount: _brandList.length,
-                controller: _scrollController,
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 150,
-                  crossAxisSpacing: 2.w,
-                  mainAxisSpacing: 2.w,
-                  mainAxisExtent: 38.w,
+    return RefreshIndicator(
+      color: Colors.white,
+      backgroundColor: MyTheme.accent_color,
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        controller: list.controller,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics()),
+        slivers: [
+          if (_mode == 'product' && list.items.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(4.w, 1.6.h, 4.w, 0),
+                child: Text(
+                  _resultSummary(list, noun),
+                  style: TextStyle(
+                    color: MyTheme.medium_grey,
+                    fontSize: 12.5.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.h),
-                physics: NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                itemBuilder: (context, index) {
-                  // 3
-                  return BrandSquareCard(
-                    id: _brandList[index].id,
-                    image: _brandList[index].logo,
-                    name: _brandList[index].name,
-                  );
-                },
-          ),
-        ),
-      );
-    } else if (_totalBrandData == 0) {
-      return EmptyState(
-        centered: true,
-        icon: Icons.sell_outlined,
-        title: AppLocalizations.of(context)!.common_no_brand_is_available,
-      );
-    } else {
-      return Container(); // should never be happening
-    }
-  }
-
-  Container buildShopList() {
-    return Container(
-      child: Column(
-        children: [
-          Expanded(
-            child: buildShopScrollableList(),
-          )
+              ),
+            ),
+          body,
+          if (list.items.isNotEmpty)
+            SliverToBoxAdapter(child: _buildListFooter(list, noun)),
         ],
       ),
     );
   }
 
-  buildShopScrollableList() {
-    if (_isShopInitial && _shopList.length == 0) {
-      return SingleChildScrollView(
-          controller: _scrollController,
-          child: ShimmerHelper()
-              .buildSquareGridShimmer(scontroller: _scrollController));
-    } else if (_shopList.length > 0) {
-      return RefreshIndicator(
-        color: Colors.white,
-        backgroundColor: MyTheme.accent_color,
-        onRefresh: _onShopListRefresh,
-        child: SingleChildScrollView(
-          controller: _shopScrollController,
-          physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics()),
-          child: GridView.builder(
-                // 2
-                //addAutomaticKeepAlives: true,
-                itemCount: _shopList.length,
-                controller: _scrollController,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 1),
-                padding: EdgeInsets.all(8),
-                physics: NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                itemBuilder: (context, index) {
-                  // 3
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.push(context,
-                          MaterialPageRoute(builder: (context) {
-                        return SellerDetails();
-                      }));
-                    },
-                    child: ShopSquareCard(
-                      id: _shopList[index].id,
-                      image: _shopList[index].logo,
-                      name: _shopList[index].name,
-                    ),
-                  );
-                },
-          ),
-        ),
+  Widget _buildListFooter(_PagedResults list, String noun) {
+    Widget child;
+    if (list.loading && list.page > 1) {
+      child = SizedBox(
+        width: 26,
+        height: 26,
+        child: CircularProgressIndicator(
+            strokeWidth: 2.5, color: MyTheme.accent_color),
       );
-    } else if (_totalShopData == 0) {
-      return EmptyState(
-        centered: true,
-        icon: Icons.storefront_outlined,
-        title: AppLocalizations.of(context)!.common_no_shop_is_available,
+    } else if (list.failed) {
+      child = TextButton.icon(
+        onPressed: () => _fetch(list),
+        icon: const Icon(Icons.refresh_rounded),
+        label: const Text('Couldn’t load more. Tap to retry'),
+        style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
+      );
+    } else if (!list.hasMore && list.items.length > 6) {
+      child = Text(
+        'You’ve seen all ${noun}s',
+        style: TextStyle(color: MyTheme.medium_grey, fontSize: 12.5.sp),
       );
     } else {
-      return Container(); // should never be happening
+      child = const SizedBox.shrink();
     }
+    return Padding(
+      padding: EdgeInsets.only(top: .5.h, bottom: 4.h),
+      child: Center(child: child),
+    );
+  }
+
+  Widget _buildStateButton(String label, IconData icon, VoidCallback onTap) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: MyTheme.accent_color,
+        side: BorderSide(color: MyTheme.accent_color.withOpacity(.4)),
+        padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 1.2.h),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  Widget _buildGridShimmer(SliverGridDelegate delegate, EdgeInsets padding) {
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: padding.copyWith(top: padding.top + 1.h),
+      gridDelegate: delegate,
+      itemCount: 12,
+      itemBuilder: (context, index) => Shimmer.fromColors(
+        baseColor: MyTheme.shimmer_base,
+        highlightColor: MyTheme.shimmer_highlighted,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+      ),
+    );
   }
 }

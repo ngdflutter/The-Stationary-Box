@@ -1,3 +1,5 @@
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/screens/chat.dart';
@@ -22,6 +24,12 @@ class _MessengerListState extends State<MessengerList> {
   int _totalData = 0;
   bool _showLoadingContainer = false;
 
+  // Load state: a request in flight, the last one failed, and a
+  // generation number so a response arriving after a refresh is dropped.
+  bool _isLoading = false;
+  bool _loadFailed = false;
+  int _generation = 0;
+
   @override
   void initState() {
     // TODO: implement initState
@@ -29,32 +37,61 @@ class _MessengerListState extends State<MessengerList> {
 
     fetchData();
 
+    // Load the next page a little before the end of the list.
     _xcrollController.addListener(() {
-      //print("position: " + _xcrollController.position.pixels.toString());
-      //print("max: " + _xcrollController.position.maxScrollExtent.toString());
-
-      if (_xcrollController.position.pixels ==
-          _xcrollController.position.maxScrollExtent) {
-        setState(() {
-          _page++;
-        });
-        _showLoadingContainer = true;
-        fetchData();
-      }
+      if (!_xcrollController.hasClients) return;
+      final position = _xcrollController.position;
+      if (position.pixels < position.maxScrollExtent - 350) return;
+      if (_loadFailed || _isInitial) return;
+      _loadMore();
     });
   }
 
-  fetchData() async {
-    var conversatonResponse =
-        await ChatRepository().getConversationResponse(page: _page);
-    _list.addAll(conversatonResponse.conversation_item_list!);
+  @override
+  void dispose() {
+    _xcrollController.dispose();
+    super.dispose();
+  }
+
+  void _loadMore() {
+    if (_isLoading || _list.length >= _totalData) return;
+    _page++;
+    setState(() {
+      _loadFailed = false;
+      _showLoadingContainer = true;
+    });
+    fetchData();
+  }
+
+  Future<void> fetchData() async {
+    if (_isLoading) return;
+    final generation = _generation;
+    _isLoading = true;
+    _loadFailed = false;
+    dynamic response;
+    try {
+      response = await ChatRepository().getConversationResponse(page: _page);
+    } catch (e) {
+      debugPrint('Conversations load failed: $e');
+    }
+    if (!mounted || generation != _generation) return;
+    _isLoading = false;
+    if (response == null) {
+      _loadFailed = true;
+      if (_page > 1) _page--; // retry asks for the same page again
+    } else {
+      _list.addAll(response.conversation_item_list ?? []);
+      _totalData = response.meta?.total ?? _list.length;
+    }
     _isInitial = false;
-    _totalData = conversatonResponse.meta!.total!;
     _showLoadingContainer = false;
     setState(() {});
   }
 
   reset() {
+    _generation++;
+    _isLoading = false;
+    _loadFailed = false;
     _list.clear();
     _isInitial = true;
     _totalData = 0;
@@ -65,7 +102,7 @@ class _MessengerListState extends State<MessengerList> {
 
   Future<void> _onRefresh() async {
     reset();
-    fetchData();
+    await fetchData();
   }
 
   @override
@@ -107,7 +144,21 @@ class _MessengerListState extends State<MessengerList> {
     );
   }
 
-  Container buildLoadingContainer() {
+  Widget buildLoadingContainer() {
+    if (_loadFailed && _list.isNotEmpty) {
+      return Container(
+        width: double.infinity,
+        color: Colors.white,
+        child: Center(
+          child: TextButton.icon(
+            onPressed: _loadMore,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Couldn’t load more · Try again'),
+            style: TextButton.styleFrom(foregroundColor: MyTheme.accent_color),
+          ),
+        ),
+      );
+    }
     return Container(
       height: _showLoadingContainer ? 36 : 0,
       width: double.infinity,
@@ -161,15 +212,19 @@ class _MessengerListState extends State<MessengerList> {
           },
         ),
       );
-    } else if (_totalData == 0) {
+    } else if (_loadFailed) {
+      return LoadErrorView(
+        centered: true,
+        title: 'Couldn’t load your messages',
+        onRetry: _onRefresh,
+      );
+    } else {
       return EmptyState(
         centered: true,
         icon: Icons.forum_outlined,
         title: AppLocalizations.of(context)!.common_no_data_available,
         subtitle: 'Start a conversation with our team when you need help.',
       );
-    } else {
-      return Container(); // should never be happening
     }
   }
 
@@ -200,9 +255,9 @@ class _MessengerListState extends State<MessengerList> {
             ),
             child: ClipRRect(
                 borderRadius: BorderRadius.circular(35),
-                child: FadeInImage.assetNetwork(
+                child: AppNetworkImage(
                   placeholder: 'assets/placeholder.png',
-                  image: AppConfig.BASE_PATH + _list[index].shop_logo,
+                  image: AppConfig.BASE_PATH + (_list[index].shop_logo ?? ''),
                   fit: BoxFit.contain,
                 )),
           ),
@@ -220,7 +275,7 @@ class _MessengerListState extends State<MessengerList> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _list[index].shop_name,
+                        _list[index].shop_name ?? '',
                         textAlign: TextAlign.left,
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
@@ -231,7 +286,7 @@ class _MessengerListState extends State<MessengerList> {
                             fontWeight: FontWeight.w600),
                       ),
                       Text(
-                        _list[index].title,
+                        _list[index].title ?? '',
                         textAlign: TextAlign.left,
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,

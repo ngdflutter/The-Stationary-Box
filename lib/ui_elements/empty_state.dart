@@ -10,6 +10,7 @@ class EmptyState extends StatelessWidget {
     this.icon = Icons.inventory_2_outlined,
     this.compact = false,
     this.centered = false,
+    this.action,
   }) : super(key: key);
 
   final String title;
@@ -17,6 +18,9 @@ class EmptyState extends StatelessWidget {
   final IconData icon;
   final bool compact;
   final bool centered;
+
+  /// Optional button shown under the text (e.g. "Try again").
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +60,10 @@ class EmptyState extends StatelessWidget {
                   height: 1.35,
                 ),
               ),
+            ],
+            if (action != null) ...[
+              SizedBox(height: 2.2.h),
+              action!,
             ],
           ],
         ),

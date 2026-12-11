@@ -1,5 +1,5 @@
 import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'package:active_ecommerce_flutter/data_model/category_response.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 
@@ -12,7 +12,6 @@ class CategoryRepository {
       "App-Language": app_language.$,
     });
     print("${AppConfig.BASE_URL}/categories?parent_id=${parent_id}");
-    print(response.body.toString());
     return categoryResponseFromJson(response.body);
   }
 

@@ -1,23 +1,19 @@
 import 'package:active_ecommerce_flutter/screen_sections/newlogin.dart';
+import 'package:active_ecommerce_flutter/screen_sections/newregisterpage.dart';
 import 'package:active_ecommerce_flutter/screens/ContactUs.dart';
-import 'package:active_ecommerce_flutter/screens/change_language.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 
 import 'package:active_ecommerce_flutter/screens/main.dart';
 import 'package:active_ecommerce_flutter/screens/profile.dart';
 import 'package:active_ecommerce_flutter/screens/order_list.dart';
 import 'package:active_ecommerce_flutter/screens/wishlist.dart';
 
-import 'package:active_ecommerce_flutter/screens/login.dart';
 import 'package:active_ecommerce_flutter/screens/messenger_list.dart';
 // import 'package:active_ecommerce_flutter/screens/wallet.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
-import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/helpers/auth_helper.dart';
 import '../l10n/app_localizations.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
-import 'package:responsive_sizer/responsive_sizer.dart';
 
 class MainDrawer extends StatefulWidget {
   const MainDrawer({
@@ -29,6 +25,9 @@ class MainDrawer extends StatefulWidget {
 }
 
 class _MainDrawerState extends State<MainDrawer> {
+  static const Color _brandOrange = Color(0xffee7b22);
+  static const Color _danger = Color(0xffd64545);
+
   onTapLogout(context) async {
     AuthHelper().clearUserData();
 
@@ -42,135 +41,228 @@ class _MainDrawerState extends State<MainDrawer> {
                    gravity: Toast.CENTER, duration: Toast.LENGTH_LONG);
          }
          */
-    Navigator.push(context, MaterialPageRoute(builder: (context) {
-      return NewLogin();
-    }));
+    _open(NewLogin());
   }
 
-  @override
-  void initState() {
-    // TODO: implement initState
-    super.initState();
-    print(is_logged_in.$);
-    print(access_token.$);
-    print(user_name.$);
+  /// Closes the drawer first, then opens [page], so the drawer is not left
+  /// open underneath the new screen.
+  void _open(Widget page) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  void _goHome() {
+    // Replace the whole stack with a single Main instead of pushing yet
+    // another Main (and reloading all its data) on top of the current one.
+    Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => Main()), (route) => false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final loggedIn = is_logged_in.$ == true;
+    final l10n = AppLocalizations.of(context)!;
+
     return Drawer(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xfff7f9fc),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topRight: Radius.circular(28),
+          bottomRight: Radius.circular(28),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Directionality(
         textDirection:
             app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(context),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
-                  children: [
-                    _drawerTile(Icons.home_outlined,
-                        AppLocalizations.of(context)!.main_drawer_home, () {
-                      Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => Main()));
-                    }, selected: true),
-                    if (is_logged_in.$ == true) ...[
-                      _drawerTile(Icons.person_outline,
-                          AppLocalizations.of(context)!.main_drawer_profile, () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => Profile(show_back_button: true)));
-                      }),
-                      _drawerTile(Icons.receipt_long_outlined,
-                          AppLocalizations.of(context)!.main_drawer_orders, () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => OrderList(from_checkout: false)));
-                      }),
-                      _drawerTile(Icons.favorite_border,
-                          AppLocalizations.of(context)!.main_drawer_my_wishlist, () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => Wishlist()));
-                      }),
-                      _drawerTile(Icons.chat_bubble_outline,
-                          AppLocalizations.of(context)!.main_drawer_messages, () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => MessengerList()));
-                      }),
-                      // Wallet drawer entry temporarily disabled:
-                      // _drawerTile(Icons.account_balance_wallet_outlined,
-                      //     AppLocalizations.of(context)!.main_drawer_wallet, () {
-                      //   Navigator.push(context,
-                      //       MaterialPageRoute(builder: (_) => Wallet()));
-                      // }),
-                      _drawerTile(Icons.support_agent_outlined, 'Contact Us', () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => ContactUsScreen()));
-                      }),
-                    ],
-                    SizedBox(height: 2.h),
-                    Divider(color: const Color(0xffe5e9f2)),
-                    SizedBox(height: 1.h),
-                    if (is_logged_in.$ == false)
-                      _drawerTile(Icons.login_rounded,
-                          AppLocalizations.of(context)!.main_drawer_login, () {
-                        Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => NewLogin()));
-                      }, accent: true)
-                    else
-                      _drawerTile(Icons.logout_rounded,
-                          AppLocalizations.of(context)!.main_drawer_logout, () {
-                        onTapLogout(context);
-                      }, accent: true),
-                  ],
-                ),
+        child: Column(
+          children: [
+            loggedIn ? _buildUserHeader(context) : _buildGuestHeader(context),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                children: [
+                  _sectionLabel('MENU'),
+                  _drawerTile(Icons.home_rounded, l10n.main_drawer_home,
+                      _goHome,
+                      selected: true),
+                  if (loggedIn) ...[
+                    _drawerTile(Icons.person_outline_rounded,
+                        l10n.main_drawer_profile,
+                        () => _open(Profile(show_back_button: true))),
+                    _drawerTile(Icons.receipt_long_outlined,
+                        l10n.main_drawer_orders,
+                        () => _open(OrderList(from_checkout: false))),
+                    _drawerTile(Icons.favorite_border_rounded,
+                        l10n.main_drawer_my_wishlist,
+                        () => _open(Wishlist())),
+                    _drawerTile(Icons.chat_bubble_outline_rounded,
+                        l10n.main_drawer_messages,
+                        () => _open(MessengerList())),
+                    // Wallet drawer entry temporarily disabled:
+                    // _drawerTile(Icons.account_balance_wallet_outlined,
+                    //     l10n.main_drawer_wallet, () => _open(Wallet())),
+                    const SizedBox(height: 12),
+                    _sectionLabel('SUPPORT'),
+                    _drawerTile(Icons.support_agent_rounded, 'Contact Us',
+                        () => _open(ContactUsScreen())),
+                  ] else
+                    _guestHint(),
+                ],
               ),
+            ),
+            if (loggedIn)
               Padding(
-                padding: EdgeInsets.fromLTRB(6.w, 0, 6.w, 2.h),
-                child: Text('Stationery made simple',
-                    style: TextStyle(
-                        color: MyTheme.medium_grey, fontSize: 12.sp)),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: _drawerTile(Icons.logout_rounded,
+                    l10n.main_drawer_logout, () => onTapLogout(context),
+                    danger: true),
               ),
-            ],
-          ),
+            _buildFooter(),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    final loggedIn = is_logged_in.$ == true;
+  // ---------------------------------------------------------------- headers
+
+  Widget _headerShell({required Widget child}) {
+    final topInset = MediaQuery.of(context).padding.top;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(6.w, 3.h, 5.w, 2.5.h),
+      padding: EdgeInsets.fromLTRB(20, topInset + 24, 20, 24),
       decoration: BoxDecoration(
-        color: MyTheme.accent_color,
-        borderRadius: BorderRadius.only(bottomRight: Radius.circular(28)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [MyTheme.accent_color, const Color(0xff1f5aa6)],
+        ),
+        borderRadius:
+            const BorderRadius.only(bottomRight: Radius.circular(32)),
       ),
+      child: child,
+    );
+  }
+
+  Widget _buildGuestHeader(BuildContext context) {
+    return _headerShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(.15),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Image.asset('assets/app_logo_new.png',
+                    fit: BoxFit.contain, cacheWidth: 200),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Welcome',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('Sign in for the best experience',
+                        style: TextStyle(
+                            color: Colors.white.withOpacity(.8),
+                            fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _headerButton(
+                  label: 'Log In',
+                  filled: true,
+                  onTap: () => _open(NewLogin()),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _headerButton(
+                  label: 'Register',
+                  filled: false,
+                  onTap: () => _open(NewRegisterpage()),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUserHeader(BuildContext context) {
+    final name = user_name.$.trim().isEmpty ? 'Welcome back' : user_name.$.trim();
+    final contact = user_email.$.trim().isNotEmpty
+        ? user_email.$.trim()
+        : user_phone.$.trim();
+    return _headerShell(
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 7.w,
-            backgroundColor: Colors.white.withOpacity(.16),
-            child: Icon(loggedIn ? Icons.person_outline : Icons.storefront,
-                color: Colors.white, size: 7.w),
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: _brandOrange, width: 2.5),
+            ),
+            child: Text(
+              _initials(name),
+              style: TextStyle(
+                color: MyTheme.accent_color,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: .5,
+              ),
+            ),
           ),
-          SizedBox(width: 3.w),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(loggedIn ? (user_name.$ ?? 'Welcome back') : 'Welcome',
+                Text(name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18.sp,
+                        fontSize: 19,
                         fontWeight: FontWeight.w800)),
-                SizedBox(height: .5.h),
-                Text(loggedIn ? 'Manage your account' : 'Not logged in',
-                    style: TextStyle(
-                        color: Colors.white.withOpacity(.78), fontSize: 12.5.sp)),
+                if (contact.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(contact,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: Colors.white.withOpacity(.8), fontSize: 13)),
+                ],
               ],
             ),
           ),
@@ -179,40 +271,168 @@ class _MainDrawerState extends State<MainDrawer> {
     );
   }
 
-  Widget _drawerTile(IconData icon, String title, VoidCallback onTap,
-      {bool selected = false, bool accent = false}) {
-    final foreground = accent || selected ? MyTheme.accent_color : MyTheme.font_grey;
+  Widget _headerButton(
+      {required String label,
+      required bool filled,
+      required VoidCallback onTap}) {
+    return Material(
+      color: filled ? Colors.white : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: filled
+                ? null
+                : Border.all(color: Colors.white.withOpacity(.7), width: 1.3),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  color: filled ? MyTheme.accent_color : Colors.white,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ body
+
+  Widget _sectionLabel(String text) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 1.h),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+      child: Text(text,
+          style: TextStyle(
+              color: MyTheme.medium_grey,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2)),
+    );
+  }
+
+  Widget _guestHint() {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: MyTheme.accent_color.withOpacity(.08)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: _brandOrange.withOpacity(.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.lock_open_rounded,
+                color: _brandOrange, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Log in to see your orders, wishlist and messages, '
+              'and to check out faster.',
+              style: TextStyle(
+                  color: MyTheme.font_grey, fontSize: 13.5, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _drawerTile(IconData icon, String title, VoidCallback onTap,
+      {bool selected = false, bool danger = false}) {
+    final Color accent = danger ? _danger : MyTheme.accent_color;
+    final Color textColor =
+        danger ? _danger : (selected ? MyTheme.accent_color : MyTheme.font_grey);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: selected ? MyTheme.soft_accent_color : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        color: selected ? Colors.white : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        elevation: selected ? 1 : 0,
+        shadowColor: MyTheme.accent_color.withOpacity(.25),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 1.6.h),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Row(
               children: [
-                Icon(icon, color: foreground, size: 6.w),
-                SizedBox(width: 4.w),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? accent
+                        : accent.withOpacity(danger ? .1 : .08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon,
+                      color: selected ? Colors.white : accent, size: 21),
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(title,
                       style: TextStyle(
-                          color: foreground,
-                          fontSize: 15.sp,
-                          fontWeight: selected || accent
+                          color: textColor,
+                          fontSize: 15,
+                          fontWeight: selected || danger
                               ? FontWeight.w700
-                              : FontWeight.w500)),
+                              : FontWeight.w600)),
                 ),
-                if (selected)
-                  Icon(Icons.arrow_forward_ios_rounded,
-                      color: MyTheme.accent_color, size: 3.5.w),
+                if (!danger)
+                  Icon(Icons.chevron_right_rounded,
+                      color: selected
+                          ? MyTheme.accent_color
+                          : MyTheme.medium_grey.withOpacity(.6),
+                      size: 22),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _buildFooter() {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+        child: Row(
+          children: [
+            Image.asset('assets/app_logo_new.png',
+                width: 28, height: 28, cacheWidth: 100),
+            const SizedBox(width: 10),
+            Text('Stationery made simple',
+                style: TextStyle(
+                    color: MyTheme.medium_grey,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return 'U';
+    String first(String v) => String.fromCharCode(v.runes.first);
+    if (parts.length == 1) {
+      return String.fromCharCodes(parts.first.runes.take(2)).toUpperCase();
+    }
+    return '${first(parts.first)}${first(parts.last)}'.toUpperCase();
   }
 }

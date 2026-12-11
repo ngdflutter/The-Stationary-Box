@@ -1,3 +1,5 @@
+import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:active_ecommerce_flutter/repositories/businessseting_repository.dart';
 import 'package:active_ecommerce_flutter/screens/shipping_info.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import 'package:active_ecommerce_flutter/app_config.dart';
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import '../l10n/app_localizations.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
+import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
@@ -55,17 +58,41 @@ class _CartState extends State<Cart> {
 
   int minmumcartvalue = 2000;
 
-  fetchData() async {
-    var cartResponseList =
-        await CartRepository().getCartResponseList(user_id.$);
+  // True when the cart could not be loaded; the page then shows "Try again"
+  // instead of shimmer that never ends.
+  bool _loadFailed = false;
 
-    if (cartResponseList != null && cartResponseList.length > 0) {
-      _shopList = cartResponseList;
-      print(cartResponseList[0].cart_items![0].price);
+  /// Loads the cart. Items already on screen stay visible while it reloads.
+  Future<void> fetchData() async {
+    try {
+      final cartResponseList =
+          await CartRepository().getCartResponseList(user_id.$);
+      if (!mounted) return;
+      _shopList = cartResponseList
+          .where((shop) => (shop.cart_items ?? []).isNotEmpty)
+          .toList();
+      _loadFailed = false;
+    } catch (e) {
+      debugPrint('Cart load failed: $e');
+      if (!mounted) return;
+      // Keep what is already shown; only an empty page becomes an error.
+      _loadFailed = _shopList.isEmpty;
+      if (!_loadFailed) {
+        ToastComponent.showDialog(
+            'Could not refresh your cart. Please try again.', context,
+            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      }
     }
     _isInitial = false;
     getSetCartTotal();
-    setState(() {});
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _loadFailed = false;
+      _isInitial = true;
+    });
+    fetchData();
   }
 
   getSetCartTotal() {
@@ -82,7 +109,7 @@ class _CartState extends State<Cart> {
       });
     }
 
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   double total = 0;
@@ -229,46 +256,80 @@ class _CartState extends State<Cart> {
     );
   }
 
+  // Busy states so the buttons can show a spinner and ignore repeated taps.
+  String? _cartBusy; // "update" or "checkout" while running
+  dynamic _deletingCartId;
+
+  /// Runs a cart button action with its loading state and error handling.
+  Future<void> _runCartAction(
+      String key, Future<void> Function() action) async {
+    if (_cartBusy != null) return;
+    setState(() => _cartBusy = key);
+    try {
+      await action();
+    } catch (e) {
+      debugPrint('Cart action "$key" failed: $e');
+      if (mounted) {
+        ToastComponent.showDialog(
+            'Something went wrong. Please try again.', context,
+            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      }
+    } finally {
+      if (mounted) setState(() => _cartBusy = null);
+    }
+  }
+
   confirmDelete(cart_id) async {
-    var cartDeleteResponse =
-        await CartRepository().getCartDeleteResponse(cart_id);
+    if (_deletingCartId != null) return;
+    setState(() => _deletingCartId = cart_id);
+    dynamic cartDeleteResponse;
+    try {
+      cartDeleteResponse =
+          await CartRepository().getCartDeleteResponse(cart_id);
+    } catch (e) {
+      debugPrint('Cart delete failed: $e');
+    } finally {
+      if (mounted) setState(() => _deletingCartId = null);
+    }
+    if (!mounted) return;
+    if (cartDeleteResponse == null) {
+      ToastComponent.showDialog(
+          'Could not remove the item. Please try again.', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
 
     if (cartDeleteResponse.result == true) {
-      ToastComponent.showDialog(cartDeleteResponse.message!, context,
+      ToastComponent.showDialog(cartDeleteResponse.message ?? 'Removed', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-
-      reset();
-      fetchData();
+      await fetchData();
     } else {
-      ToastComponent.showDialog(cartDeleteResponse.message!, context,
+      ToastComponent.showDialog(
+          cartDeleteResponse.message ?? 'Could not remove the item.', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
     }
   }
 
   onPressUpdate() {
-    process(mode: "update");
+    _runCartAction('update', () async => await process(mode: "update"));
   }
 
-  onPressProceedToShipping() async {
-    var businesssiteResponse = await BusinessSeting().getbusinessseting();
-    print(businesssiteResponse.data!.length);
-    if (businesssiteResponse.success == false) {
-      ToastComponent.showDialog("something went wrong", context,
+  Future<void> onPressProceedToShipping() async {
+    final response = await BusinessSeting().getbusinessseting();
+    if (!mounted) return;
+    final data = response.data ?? [];
+    if (response.success == false || data.length <= 121) {
+      ToastComponent.showDialog('Something went wrong', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-    } else {
-      print(businesssiteResponse.data![121].value);
-      print(_cartTotal);
-      var one = int.parse(businesssiteResponse.data![121].value);
-      if (one > _cartTotal) {
-        ToastComponent.showDialog(
-            "Minimum order value ${businesssiteResponse.data![121].value}",
-            context,
-            gravity: ToastGravity.CENTER,
-            duration: Toast.LENGTH_LONG);
-      } else {
-        process(mode: "proceed_to_shipping");
-      }
+      return;
     }
+    final minimum = int.tryParse('${data[121].value}') ?? 0;
+    if (minimum > _cartTotal) {
+      ToastComponent.showDialog('Minimum order value $minimum', context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      return;
+    }
+    await process(mode: "proceed_to_shipping");
   }
 
   process({mode}) async {
@@ -295,22 +356,20 @@ class _CartState extends State<Cart> {
     var cart_ids_string = cart_ids.join(',').toString();
     var cart_quantities_string = cart_quantities.join(',').toString();
 
-    print(cart_ids_string);
-    print(cart_quantities_string);
-
     var cartProcessResponse = await CartRepository()
         .getCartProcessResponse(cart_ids_string, cart_quantities_string);
+    if (!mounted) return;
 
     if (cartProcessResponse.result == false) {
-      ToastComponent.showDialog(cartProcessResponse.message!, context,
+      ToastComponent.showDialog(
+          cartProcessResponse.message ?? 'Something went wrong', context,
           gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
     } else {
-      ToastComponent.showDialog(cartProcessResponse.message!, context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
-
       if (mode == "update") {
-        reset();
-        fetchData();
+        ToastComponent.showDialog(
+            cartProcessResponse.message ?? 'Cart updated', context,
+            gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+        await fetchData();
       } else if (mode == "proceed_to_shipping") {
         Navigator.push(context, MaterialPageRoute(builder: (context) {
           return ShippingInfo();
@@ -330,14 +389,12 @@ class _CartState extends State<Cart> {
     setState(() {});
   }
 
-  Future<void> _onRefresh() async {
-    reset();
-    fetchData();
-  }
+  Future<void> _onRefresh() => fetchData();
 
   onPopped(value) async {
-    reset();
-    fetchData();
+    // Coming back from shipping/checkout: refresh quietly, without
+    // flashing the cart back to shimmer.
+    await fetchData();
   }
 
   @override
@@ -440,7 +497,8 @@ class _CartState extends State<Cart> {
               Expanded(
                 flex: 2,
                 child: OutlinedButton(
-                  onPressed: _shopList.isEmpty ? null : onPressUpdate,
+                  onPressed:
+                      _shopList.isEmpty || _cartBusy != null ? null : onPressUpdate,
                   style: OutlinedButton.styleFrom(
                     minimumSize: Size(0, 6.5.h),
                     foregroundColor: MyTheme.accent_color,
@@ -449,11 +507,15 @@ class _CartState extends State<Cart> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: Text(
-                    AppLocalizations.of(context)!.cart_screen_update_cart,
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w600),
+                  child: LoadingSwap(
+                    loading: _cartBusy == 'update',
+                    color: MyTheme.accent_color,
+                    child: Text(
+                      AppLocalizations.of(context)!.cart_screen_update_cart,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12.sp, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ),
@@ -461,16 +523,25 @@ class _CartState extends State<Cart> {
               Expanded(
                 flex: 3,
                 child: ElevatedButton.icon(
-                  onPressed: _shopList.isEmpty ? null : _handleCheckout,
+                  onPressed: _shopList.isEmpty || _cartBusy != null
+                      ? null
+                      : () => _runCartAction('checkout', _handleCheckout),
                   style: ElevatedButton.styleFrom(
                     minimumSize: Size(0, 6.5.h),
                     backgroundColor: MyTheme.accent_color,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: _cartBusy == 'checkout'
+                        ? MyTheme.accent_color.withOpacity(.85)
+                        : null,
+                    disabledForegroundColor:
+                        _cartBusy == 'checkout' ? Colors.white : null,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
                     elevation: 2,
                   ),
-                  icon: const Icon(Icons.arrow_forward_rounded),
+                  icon: _cartBusy == 'checkout'
+                      ? const ButtonLoader(size: 18)
+                      : const Icon(Icons.arrow_forward_rounded),
                   label: Text('Checkout',
                       style: TextStyle(
                           fontSize: 15.sp, fontWeight: FontWeight.w700)),
@@ -553,6 +624,13 @@ class _CartState extends State<Cart> {
         icon: Icons.lock_outline_rounded,
         title: AppLocalizations.of(context)!.cart_screen_please_log_in,
         subtitle: 'Sign in to view and manage your cart.',
+      );
+    }
+    if (_loadFailed && _shopList.isEmpty) {
+      return LoadErrorView(
+        centered: true,
+        title: 'Couldn’t load your cart',
+        onRetry: _retryLoad,
       );
     }
     if (_isInitial && _shopList.isEmpty) {
@@ -655,7 +733,7 @@ class _CartState extends State<Cart> {
                   height: 22.w,
                   color: const Color(0xfff7f8fb),
                   padding: EdgeInsets.all(1.5.w),
-                  child: FadeInImage.assetNetwork(
+                  child: AppNetworkImage(
                     placeholder: 'assets/placeholder.png',
                     image: AppConfig.BASE_PATH + item.product_thumbnail_image,
                     fit: BoxFit.contain,
@@ -693,9 +771,13 @@ class _CartState extends State<Cart> {
                 visualDensity: VisualDensity.compact,
                 tooltip:
                     AppLocalizations.of(context)!.cart_screen_sure_remove_item,
-                onPressed: () => onPressDelete(item.id),
-                icon: Icon(Icons.delete_outline_rounded,
-                    color: const Color(0xffd64545), size: 21.sp),
+                onPressed: _deletingCartId != null
+                    ? null
+                    : () => onPressDelete(item.id),
+                icon: _deletingCartId == item.id
+                    ? const ButtonLoader(color: Color(0xffd64545), size: 18)
+                    : Icon(Icons.delete_outline_rounded,
+                        color: const Color(0xffd64545), size: 21.sp),
               ),
             ],
           ),

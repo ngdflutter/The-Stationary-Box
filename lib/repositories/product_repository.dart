@@ -1,5 +1,5 @@
 import 'package:active_ecommerce_flutter/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:active_ecommerce_flutter/helpers/api_client.dart' as http;
 import 'package:active_ecommerce_flutter/data_model/product_mini_response.dart';
 import 'package:active_ecommerce_flutter/data_model/product_details_response.dart';
 import 'package:active_ecommerce_flutter/data_model/variant_response.dart';
@@ -38,7 +38,6 @@ class ProductRepository {
     final response = await http.get(url, headers: {
       "App-Language": app_language.$,
     });
-    print(response.body);
     return productMiniResponseFromJson(response.body);
   }
 
@@ -51,7 +50,6 @@ class ProductRepository {
       "App-Language": app_language.$,
     });
     print(id);
-    print(response.body);
     return productMiniResponseFromJson(response.body);
   }
 
@@ -86,8 +84,17 @@ class ProductRepository {
       categories = "",
       min = "",
       max = ""}) async {
-    Uri url = Uri.parse("${AppConfig.BASE_URL}/products/search" +
-        "?page=${page}&name=${name}&sort_key=${sort_key}&brands=${brands}&categories=${categories}&min=${min}&max=${max}");
+    // Encode the query so searches with spaces or symbols work.
+    Uri url = Uri.parse("${AppConfig.BASE_URL}/products/search")
+        .replace(queryParameters: {
+      "page": "$page",
+      "name": "$name",
+      "sort_key": "$sort_key",
+      "brands": "$brands",
+      "categories": "$categories",
+      "min": "$min",
+      "max": "$max",
+    });
 
     final response = await http.get(url, headers: {
       "App-Language": app_language.$,
@@ -101,7 +108,6 @@ class ProductRepository {
     final response = await http.get(url, headers: {
       "App-Language": app_language.$,
     });
-    print(response.body);
 
     return productDetailsResponseFromJson(response.body);
   }
