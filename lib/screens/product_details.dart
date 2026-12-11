@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/helpers/wishlist_store.dart';
 import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'dart:developer';
@@ -32,8 +33,10 @@ import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/repositories/chat_repository.dart';
 import 'package:active_ecommerce_flutter/screens/chat.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:social_share/social_share.dart';
+import 'package:active_ecommerce_flutter/helpers/native_share.dart';
 import 'dart:async';
+import 'package:active_ecommerce_flutter/ui_elements/product_share_sheet.dart';
+import 'package:active_ecommerce_flutter/ui_elements/expandable_html.dart';
 import 'package:active_ecommerce_flutter/screens/video_description_screen.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:active_ecommerce_flutter/screens/brand_products.dart';
@@ -49,7 +52,6 @@ class ProductDetails extends StatefulWidget {
 }
 
 class _ProductDetailsState extends State<ProductDetails> {
-  bool _showCopied = false;
   String _appbarPriceString = ". . .";
   int _currentImage = 0;
   int stock = 1;
@@ -92,10 +94,15 @@ class _ProductDetailsState extends State<ProductDetails> {
   void initState() {
     fetchAll();
     super.initState();
+    // Show the heart straight away from the shared wishlist, and follow
+    // changes made on other screens.
+    _isInWishList = WishlistStore.contains(widget.id);
+    WishlistStore.likedIds.addListener(_onWishlistChanged);
   }
 
   @override
   void dispose() {
+    WishlistStore.likedIds.removeListener(_onWishlistChanged);
     _isSendingMessage.dispose();
     _mainScrollController.dispose();
     _variantScrollController.dispose();
@@ -244,12 +251,22 @@ class _ProductDetailsState extends State<ProductDetails> {
     if (mounted) setState(() {});
   }
 
+  /// The shared wishlist changed (e.g. liked from a product card).
+  void _onWishlistChanged() {
+    final liked = WishlistStore.contains(widget.id);
+    if (mounted && !_isWishBusy && liked != _isInWishList) {
+      setState(() => _isInWishList = liked);
+    }
+  }
+
   Future<void> fetchWishListCheckInfo() async {
     try {
       final response = await WishListRepository()
           .isProductInUserWishList(product_id: widget.id);
+      final liked = response.is_in_wishlist ?? false;
+      WishlistStore.set(widget.id, liked);
       if (!mounted) return;
-      setState(() => _isInWishList = response.is_in_wishlist ?? false);
+      setState(() => _isInWishList = liked);
     } catch (e) {
       debugPrint('Wishlist check failed: $e');
     }
@@ -258,12 +275,14 @@ class _ProductDetailsState extends State<ProductDetails> {
   Future<void> addToWishList() async {
     final response = await WishListRepository().add(product_id: widget.id);
     _isInWishList = response.is_in_wishlist ?? true;
+    WishlistStore.set(widget.id, _isInWishList);
     if (mounted) setState(() {});
   }
 
   Future<void> removeFromWishList() async {
     final response = await WishListRepository().remove(product_id: widget.id);
     _isInWishList = response.is_in_wishlist ?? false;
+    WishlistStore.set(widget.id, _isInWishList);
     if (mounted) setState(() {});
   }
 
@@ -419,7 +438,10 @@ class _ProductDetailsState extends State<ProductDetails> {
       if (mode == "add_to_cart") {
         if (snackbar != null && context != null) {
           //Scaffold.of(context).showSnackBar(snackbar);
-          ScaffoldMessenger.of(context).showSnackBar(snackbar);
+          // Replace an earlier "Added to cart" instead of queueing behind it.
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(snackbar);
         }
         fetchAll();
       } else if (mode == 'buy_now') {
@@ -436,125 +458,20 @@ class _ProductDetailsState extends State<ProductDetails> {
     fetchAll();
   }
 
-  onCopyTap(setState) {
-    setState(() {
-      _showCopied = true;
-    });
-    Timer timer = Timer(Duration(seconds: 3), () {
-      setState(() {
-        _showCopied = false;
-      });
-    });
-  }
-
   onPressShare(context) {
     if (_productDetails == null) return null;
-    return showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return StatefulBuilder(builder: (context, StateSetter setState) {
-            return AlertDialog(
-              insetPadding: EdgeInsets.symmetric(horizontal: 10),
-              contentPadding: EdgeInsets.only(
-                  top: 36.0, left: 36.0, right: 36.0, bottom: 2.0),
-              content: Container(
-                width: 400,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: MaterialButton(
-                          minWidth: 75,
-                          height: 26,
-                          color: Color.fromRGBO(253, 253, 253, 1),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8.0),
-                              side:
-                                  BorderSide(color: Colors.black, width: 1.0)),
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .product_details_screen_copy_product_link,
-                            style: TextStyle(
-                              color: MyTheme.medium_grey,
-                            ),
-                          ),
-                          onPressed: () {
-                            onCopyTap(setState);
-                            // SocialShare.copyToClipboard(_productDetails.link);
-                          },
-                        ),
-                      ),
-                      _showCopied
-                          ? Padding(
-                              padding: const EdgeInsets.only(bottom: 8.0),
-                              child: Text(
-                                AppLocalizations.of(context)!.common_copied,
-                                style: TextStyle(
-                                    color: MyTheme.medium_grey, fontSize: 12),
-                              ),
-                            )
-                          : Container(),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: MaterialButton(
-                          minWidth: 75,
-                          height: 26,
-                          color: Colors.blue,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8.0),
-                              side:
-                                  BorderSide(color: Colors.black, width: 1.0)),
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .product_details_screen_share_options,
-                            style: TextStyle(color: Colors.white),
-                          ),
-                          onPressed: () {
-                            SocialShare.shareOptions(
-                                (_productDetails?.link ?? '').toString());
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Padding(
-                      padding: app_language_rtl.$
-                          ? EdgeInsets.only(left: 8.0)
-                          : EdgeInsets.only(right: 8.0),
-                      child: MaterialButton(
-                        minWidth: 75,
-                        height: 30,
-                        color: Color.fromRGBO(253, 253, 253, 1),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8.0),
-                            side: BorderSide(
-                                color: MyTheme.font_grey, width: 1.0)),
-                        child: Text(
-                          "CLOSE",
-                          style: TextStyle(
-                            color: MyTheme.font_grey,
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.of(context, rootNavigator: true).pop();
-                        },
-                      ),
-                    ),
-                  ],
-                )
-              ],
-            );
-          });
-        });
+    final image = _productImageList.isNotEmpty
+        ? AppConfig.BASE_PATH + _productImageList.first.toString()
+        : null;
+    return ProductShareSheet.show(
+      context,
+      name: (_productDetails.name ?? '').toString(),
+      price: (_singlePriceString ?? _productDetails.main_price ?? '').toString(),
+      imageUrl: image,
+      link: (_productDetails.link ?? '').toString(),
+      onShare: (text) => NativeShare.shareText(text,
+          subject: (_productDetails.name ?? '').toString()),
+    );
   }
 
   onTapSellerChat() {
@@ -808,6 +725,8 @@ class _ProductDetailsState extends State<ProductDetails> {
       backgroundColor: MyTheme.accent_color,
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 3),
+      // A bar with a button stays until tapped unless told otherwise.
+      persist: false,
       action: SnackBarAction(
         label: AppLocalizations.of(context)!
             .product_details_screen_snackbar_show_cart,
@@ -1119,6 +1038,8 @@ class _ProductDetailsState extends State<ProductDetails> {
                   )),
               Text(
                 (_productDetails.shop_name ?? '').toString(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     color: MyTheme.font_grey,
                     fontSize: 14,
@@ -1127,39 +1048,48 @@ class _ProductDetailsState extends State<ProductDetails> {
             ],
           ),
         ),
-        Spacer(),
-        Container(
-            child: Row(
-          children: [
-            InkWell(
-              onTap: () {
-                if (is_logged_in.$ == false) {
-                  ToastComponent.showDialog("You need to log in", context,
-                      gravity: ToastGravity.CENTER,
-                      duration: Toast.LENGTH_LONG);
-                  return;
-                }
-
-                onTapSellerChat();
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                child: Text(
-                  AppLocalizations.of(context)!
-                      .product_details_screen_chat_with_seller,
-                  style: TextStyle(
-                      decoration: TextDecoration.underline,
-                      color: MyTheme.accent_color,
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-            Icon(Icons.message_outlined,
-                size: 18, color: MyTheme.accent_color)
-          ],
-        ))
+        SizedBox(width: 3.w),
+        _buildChatWithSellerButton(context),
       ],
+    );
+  }
+
+  Widget _buildChatWithSellerButton(BuildContext context) {
+    return Material(
+      color: MyTheme.soft_accent_color,
+      shape: StadiumBorder(
+          side: BorderSide(color: MyTheme.accent_color.withOpacity(.15))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          if (is_logged_in.$ == false) {
+            ToastComponent.showDialog("You need to log in", context,
+                gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+            return;
+          }
+          onTapSellerChat();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.chat_bubble_outline_rounded,
+                  size: 17, color: MyTheme.accent_color),
+              const SizedBox(width: 6),
+              Text(
+                AppLocalizations.of(context)!
+                    .product_details_screen_chat_with_seller,
+                maxLines: 1,
+                style: TextStyle(
+                    color: MyTheme.accent_color,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1708,49 +1638,13 @@ class _ProductDetailsState extends State<ProductDetails> {
     );
   }
 
-  ExpandableNotifier buildExpandableDescription() {
-    return ExpandableNotifier(
-        child: ScrollOnExpand(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expandable(
-            collapsed: Container(
-                height: 50, child: Html(data: (_productDetails.description ?? '').toString())),
-            expanded: Container(child: Html(data: (_productDetails.description ?? '').toString())),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: <Widget>[
-              Builder(
-                builder: (context) {
-                  var controller = ExpandableController.of(context);
-                  return TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: MyTheme.font_grey,
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 2.w, vertical: 1.h),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      !controller!.expanded
-                          ? AppLocalizations.of(context)!.common_view_more
-                          : AppLocalizations.of(context)!.common_show_less,
-                      style: TextStyle(
-                          color: MyTheme.font_grey, fontSize: 14.sp),
-                    ),
-                    onPressed: () {
-                      controller.toggle();
-                    },
-                  );
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    ));
+  Widget buildExpandableDescription() {
+    // "Show more / Show less" only appears when the text is too long to fit.
+    return ExpandableHtml(
+      html: (_productDetails.description ?? '').toString(),
+      showMoreLabel: AppLocalizations.of(context)!.common_view_more,
+      showLessLabel: AppLocalizations.of(context)!.common_show_less,
+    );
   }
 
   buildTopSellingProductList() {
@@ -1808,28 +1702,20 @@ class _ProductDetailsState extends State<ProductDetails> {
 
   buildProductsMayLikeList() {
     if (_relatedProductInit == false && _relatedProducts.length == 0) {
-      return Row(
-        children: [
-          Padding(
-              padding: app_language_rtl.$
-                  ? EdgeInsets.only(left: 8.0)
-                  : EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: app_language_rtl.$
-                  ? EdgeInsets.only(left: 8.0)
-                  : EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: const EdgeInsets.only(right: 0.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-        ],
+      // Two placeholder cards sized from the space actually available (the
+      // old one used three fixed widths that ignored the page padding and
+      // overflowed). Same height as the real list, so nothing jumps.
+      return SizedBox(
+        height: (46.w + 10.h).clamp(230.0, 340.0).toDouble(),
+        child: Row(
+          children: [
+            Expanded(
+                child: ShimmerHelper().buildBasicShimmer(radius: 16)),
+            SizedBox(width: 3.w),
+            Expanded(
+                child: ShimmerHelper().buildBasicShimmer(radius: 16)),
+          ],
+        ),
       );
     } else if (_relatedProducts.length > 0) {
       return SingleChildScrollView(

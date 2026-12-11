@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/ui_elements/exit_confirm_dialog.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/screens/cart.dart';
 import 'package:active_ecommerce_flutter/screens/category_list.dart';
@@ -38,6 +39,27 @@ class _MainState extends State<Main> {
   // they always show fresh data (cart contents, counters).
   static const Set<int> _keepAliveTabs = {0, 1};
   final Set<int> _visitedTabs = {0};
+
+  bool _exitDialogOpen = false;
+
+  /// Back on the main screen: another tab goes to Home first; on Home (the
+  /// app's first screen) ask before closing the app.
+  Future<void> _onBackPressed() async {
+    if (_currentIndex != 0) {
+      onTapped(0);
+      return;
+    }
+    final navigator = Navigator.of(context);
+    if (navigator.canPop() && widget.go_back != false) {
+      navigator.pop();
+      return;
+    }
+    if (_exitDialogOpen) return;
+    _exitDialogOpen = true;
+    final exit = await ExitConfirmDialog.show(context);
+    _exitDialogOpen = false;
+    if (exit) SystemNavigator.pop();
+  }
 
   void onTapped(int i) {
     setState(() {
@@ -130,9 +152,10 @@ class _MainState extends State<Main> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        return widget.go_back ?? true;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBackPressed();
       },
       child: Directionality(
         textDirection:

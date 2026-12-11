@@ -558,24 +558,19 @@ class _SellerDetailsState extends State<SellerDetails> {
       );
     }
     if (_newArrivalProductInit == false && _newArrivalProducts.length == 0) {
-      return Row(
-        children: [
-          Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: const EdgeInsets.only(right: 0.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-        ],
+      // Three placeholders sharing the available width: fixed widths
+      // ignored the page padding and overflowed on some phones.
+      return SizedBox(
+        height: 120.0,
+        child: Row(
+          children: [
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+            const SizedBox(width: 8),
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+            const SizedBox(width: 8),
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+          ],
+        ),
       );
     } else if (_newArrivalProducts.length > 0) {
       return SingleChildScrollView(

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:active_ecommerce_flutter/ui_elements/user_avatar.dart';
 
 import 'package:active_ecommerce_flutter/screen_sections/newlogin.dart';
 import 'package:active_ecommerce_flutter/screen_sections/newregisterpage.dart';
@@ -18,6 +19,15 @@ import 'package:active_ecommerce_flutter/addon_config.dart';
 import '../l10n/app_localizations.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
+
+/// Count shown in the Account counters: two digits ("00".."99"), and
+/// "99+" for anything bigger so the boxes never grow or overflow.
+String formatProfileCount(int? count) {
+  final n = count ?? 0;
+  if (n < 0) return '00';
+  if (n > 99) return '99+';
+  return n.toString().padLeft(2, '0');
+}
 
 class Profile extends StatefulWidget {
   Profile({Key? key, this.show_back_button = false}) : super(key: key);
@@ -93,42 +103,11 @@ class _ProfileState extends State<Profile> {
     _wishlistCounter = profileCountersResponse.wishlist_item_count ?? 0;
     _orderCounter = profileCountersResponse.order_count ?? 0;
 
-    _cartCounterString =
-        counterText(_cartCounter.toString(), default_length: 2);
-    _wishlistCounterString =
-        counterText(_wishlistCounter.toString(), default_length: 2);
-    _orderCounterString =
-        counterText(_orderCounter.toString(), default_length: 2);
+    _cartCounterString = formatProfileCount(_cartCounter);
+    _wishlistCounterString = formatProfileCount(_wishlistCounter);
+    _orderCounterString = formatProfileCount(_orderCounter);
 
     setState(() {});
-  }
-
-  String counterText(String txt, {default_length = 3}) {
-    var blank_zeros = default_length == 3 ? "000" : "00";
-    var leading_zeros = "";
-    if (txt != null) {
-      if (default_length == 3 && txt.length == 1) {
-        leading_zeros = "00";
-      } else if (default_length == 3 && txt.length == 2) {
-        leading_zeros = "0";
-      } else if (default_length == 2 && txt.length == 1) {
-        leading_zeros = "0";
-      }
-    }
-
-    var newtxt = (txt == null || txt == "" || txt == null.toString())
-        ? blank_zeros
-        : txt;
-
-    // print(txt + " " + default_length.toString());
-    // print(newtxt);
-
-    if (default_length > txt.length) {
-      newtxt = leading_zeros + newtxt;
-    }
-    //print(newtxt);
-
-    return newtxt;
   }
 
   reset() {
@@ -571,19 +550,23 @@ class _ProfileState extends State<Profile> {
                           color: MyTheme.accent_color,
                         ),
                       )),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Text(
-                      AppLocalizations.of(context)!
-                          .profile_screen_purchase_history,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: MyTheme.font_grey,
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w500),
+                  // Takes the remaining width so a large phone font can't
+                  // push the arrow off the card.
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Text(
+                        AppLocalizations.of(context)!
+                            .profile_screen_purchase_history,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: MyTheme.font_grey,
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w500),
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   Icon(Icons.chevron_right_rounded,
                       color: MyTheme.medium_grey),
               ],
@@ -615,14 +598,18 @@ class _ProfileState extends State<Profile> {
                                 color: MyTheme.accent_color,
                               ),
                             )),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .profile_screen_earning_points,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: MyTheme.font_grey, fontSize: 14),
+                        Expanded(
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 16.0),
+                            child: Text(
+                              AppLocalizations.of(context)!
+                                  .profile_screen_earning_points,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: MyTheme.font_grey, fontSize: 14),
+                            ),
                           ),
                         )
                       ],
@@ -656,14 +643,18 @@ class _ProfileState extends State<Profile> {
                                 color: MyTheme.accent_color,
                               ),
                             )),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                          child: Text(
-                            AppLocalizations.of(context)!
-                                .profile_screen_refund_requests,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: MyTheme.font_grey, fontSize: 14),
+                        Expanded(
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 16.0),
+                            child: Text(
+                              AppLocalizations.of(context)!
+                                  .profile_screen_refund_requests,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: MyTheme.font_grey, fontSize: 14),
+                            ),
                           ),
                         )
                       ],
@@ -698,16 +689,31 @@ class _ProfileState extends State<Profile> {
             .map((counter) => Expanded(
                   child: Column(
                     children: [
-                      Text(counter.$1,
-                          style: TextStyle(
-                              fontSize: 19,
-                              color: MyTheme.accent_color,
-                              fontWeight: FontWeight.w700)),
+                      // One line, same height in every box: "99+" caps big
+                      // counts and FittedBox shrinks anything that still
+                      // would not fit (e.g. a very large font setting).
+                      SizedBox(
+                        height: 26,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(counter.$1,
+                              maxLines: 1,
+                              style: TextStyle(
+                                  fontSize: 19,
+                                  color: MyTheme.accent_color,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                      ),
                       const SizedBox(height: 5),
-                      Text(counter.$2,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: MyTheme.medium_grey, fontSize: 13.sp)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(counter.$2,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: MyTheme.medium_grey, fontSize: 13.sp)),
+                      ),
                     ],
                   ),
                 ))
@@ -716,20 +722,10 @@ class _ProfileState extends State<Profile> {
     );
   }
 
-  String _userInitials() {
-    final name = user_name.$.trim();
-    if (name.isEmpty) return 'U';
-    final parts = name.split(RegExp(r'\s+'));
-    String firstRune(String value) => String.fromCharCode(value.runes.first);
-    if (parts.length == 1) {
-      final runes = parts.first.runes.take(2).toList();
-      return String.fromCharCodes(runes).toUpperCase();
-    }
-    return '${firstRune(parts.first)}${firstRune(parts.last)}'.toUpperCase();
-  }
-
   Widget buildTopSection() {
-    final name = user_name.$.trim().isEmpty ? 'Welcome' : user_name.$.trim();
+    final name = user_name.of(context).trim().isEmpty
+        ? 'Welcome'
+        : user_name.of(context).trim();
     final contact = user_email.$.trim().isNotEmpty
         ? user_email.$.trim()
         : user_phone.$.trim();
@@ -743,31 +739,8 @@ class _ProfileState extends State<Profile> {
       ),
       child: Row(
         children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: MyTheme.accent_color,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: MyTheme.accent_color.withOpacity(.18),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              _userInitials(),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 27,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
+          // Profile photo, or initials when there is none.
+          const UserAvatar(size: 76, shadow: true),
           const SizedBox(width: 16),
           Expanded(
             child: Column(

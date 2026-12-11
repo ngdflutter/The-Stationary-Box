@@ -168,6 +168,7 @@ class _ClubpointState extends State<Clubpoint> {
       ),
       backgroundColor: MyTheme.soft_accent_color,
       duration: const Duration(seconds: 3),
+      persist: false,
       action: SnackBarAction(
         label: AppLocalizations.of(context)!.club_point_screen_snackbar_show_wallet,
         onPressed: () {

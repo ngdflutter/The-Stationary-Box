@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/add_address_button.dart';
 import 'package:active_ecommerce_flutter/screens/checkout.dart';
 
 import 'package:flutter/gestures.dart';
@@ -198,9 +199,8 @@ class _ShippingInfoState extends State<ShippingInfo> {
         return;
       }
 
-      ToastComponent.showDialog(
-          addressUpdateInCartResponse.message ?? 'Address updated.', context,
-          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      // No "Address is saved" toast: it appeared on every checkout and
+      // covered the Place my order button. Only failures are shown.
 
       Navigator.push(context, MaterialPageRoute(builder: (context) {
         return Checkout();
@@ -247,32 +247,6 @@ class _ShippingInfoState extends State<ShippingInfo> {
                     padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 0),
                     child: buildShippingInfoList(),
                   ),
-                  if (is_logged_in.$ == true && !_isInitial)
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 3.h),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _openAddressPage,
-                          icon: const Icon(Icons.add_location_alt_outlined),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: MyTheme.soft_accent_color,
-                            foregroundColor: MyTheme.accent_color,
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 4.w, vertical: 1.7.h),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16)),
-                          ),
-                          label: Text(
-                            AppLocalizations.of(context)!
-                                .shipping_info_screen_go_to_address,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 13.sp, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ),
-                    ),
                   SizedBox(height: 3.h),
                 ]))
               ],
@@ -281,9 +255,17 @@ class _ShippingInfoState extends State<ShippingInfo> {
     );
   }
 
+  /// Address book, to edit or delete addresses.
   void _openAddressPage() {
     Navigator.push(context, MaterialPageRoute(builder: (_) {
       return Address(from_shipping_info: true);
+    })).then(onPopped);
+  }
+
+  /// Straight to the add-address form; back here when it closes.
+  void _addNewAddress() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) {
+      return Address(from_shipping_info: true, openAddForm: true);
     })).then(onPopped);
   }
 
@@ -341,11 +323,14 @@ class _ShippingInfoState extends State<ShippingInfo> {
       );
     }
     if (_shippingAddressList.isEmpty) {
-      return EmptyState(
-        centered: true,
-        icon: Icons.location_on_outlined,
-        title: AppLocalizations.of(context)!.common_no_address_added,
-        subtitle: 'Add a delivery address to continue with your order.',
+      return Padding(
+        padding: EdgeInsets.only(top: 8.h),
+        child: EmptyState(
+          icon: Icons.location_on_outlined,
+          title: 'No address added yet',
+          subtitle: 'Tap "Add a new address" below to add where your '
+              'order should be delivered.',
+        ),
       );
     }
 
@@ -353,19 +338,41 @@ class _ShippingInfoState extends State<ShippingInfo> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: 1.8.h, left: 1.w, right: 1.w),
-          child: Column(
+          padding: EdgeInsets.only(bottom: 1.8.h, left: 1.w),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Choose a delivery address',
-                  style: TextStyle(
-                      color: MyTheme.font_grey,
-                      fontSize: 19.sp,
-                      fontWeight: FontWeight.w700)),
-              SizedBox(height: .5.h),
-              Text('Select where you would like your order delivered.',
-                  style:
-                      TextStyle(color: MyTheme.medium_grey, fontSize: 12.5.sp)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Choose a delivery address',
+                        style: TextStyle(
+                            color: MyTheme.font_grey,
+                            fontSize: 19.sp,
+                            fontWeight: FontWeight.w700)),
+                    SizedBox(height: .5.h),
+                    Text('Select where you would like your order delivered.',
+                        style: TextStyle(
+                            color: MyTheme.medium_grey, fontSize: 12.5.sp)),
+                  ],
+                ),
+              ),
+              // Edit or delete addresses.
+              TextButton.icon(
+                onPressed: _openAddressPage,
+                style: TextButton.styleFrom(
+                  foregroundColor: MyTheme.accent_color,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('Manage',
+                    style: TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
             ],
           ),
         ),
@@ -565,6 +572,11 @@ class _ShippingInfoState extends State<ShippingInfo> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Always visible, however many addresses there are.
+            if (is_logged_in.$ == true && !_isInitial) ...[
+              AddAddressButton(onPressed: _addNewAddress),
+              SizedBox(height: 1.2.h),
+            ],
             Padding(
               padding: EdgeInsets.fromLTRB(1.w, 0, 1.w, 1.h),
               child: Row(

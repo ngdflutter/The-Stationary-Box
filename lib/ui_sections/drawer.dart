@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/screen_sections/newlogin.dart';
+import 'package:active_ecommerce_flutter/ui_elements/user_avatar.dart';
 import 'package:active_ecommerce_flutter/screen_sections/newregisterpage.dart';
 import 'package:active_ecommerce_flutter/screens/ContactUs.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +9,6 @@ import 'package:active_ecommerce_flutter/screens/profile.dart';
 import 'package:active_ecommerce_flutter/screens/order_list.dart';
 import 'package:active_ecommerce_flutter/screens/wishlist.dart';
 
-import 'package:active_ecommerce_flutter/screens/messenger_list.dart';
 // import 'package:active_ecommerce_flutter/screens/wallet.dart';
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
 import 'package:active_ecommerce_flutter/helpers/auth_helper.dart';
@@ -97,9 +97,10 @@ class _MainDrawerState extends State<MainDrawer> {
                     _drawerTile(Icons.favorite_border_rounded,
                         l10n.main_drawer_my_wishlist,
                         () => _open(Wishlist())),
-                    _drawerTile(Icons.chat_bubble_outline_rounded,
-                        l10n.main_drawer_messages,
-                        () => _open(MessengerList())),
+                    // Messages hidden for now (no conversations yet):
+                    // _drawerTile(Icons.chat_bubble_outline_rounded,
+                    //     l10n.main_drawer_messages,
+                    //     () => _open(MessengerList())),
                     // Wallet drawer entry temporarily disabled:
                     // _drawerTile(Icons.account_balance_wallet_outlined,
                     //     l10n.main_drawer_wallet, () => _open(Wallet())),
@@ -217,31 +218,21 @@ class _MainDrawerState extends State<MainDrawer> {
   }
 
   Widget _buildUserHeader(BuildContext context) {
-    final name = user_name.$.trim().isEmpty ? 'Welcome back' : user_name.$.trim();
+    final name = user_name.of(context).trim().isEmpty
+        ? 'Welcome back'
+        : user_name.of(context).trim();
     final contact = user_email.$.trim().isNotEmpty
         ? user_email.$.trim()
         : user_phone.$.trim();
     return _headerShell(
       child: Row(
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: _brandOrange, width: 2.5),
-            ),
-            child: Text(
-              _initials(name),
-              style: TextStyle(
-                color: MyTheme.accent_color,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: .5,
-              ),
-            ),
+          // Profile photo, or initials when there is none.
+          UserAvatar(
+            size: 64,
+            background: Colors.white,
+            initialsColor: MyTheme.accent_color,
+            border: Border.all(color: _brandOrange, width: 2.5),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -339,7 +330,7 @@ class _MainDrawerState extends State<MainDrawer> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Log in to see your orders, wishlist and messages, '
+              'Log in to see your orders and wishlist, '
               'and to check out faster.',
               style: TextStyle(
                   color: MyTheme.font_grey, fontSize: 13.5, height: 1.4),
@@ -412,27 +403,47 @@ class _MainDrawerState extends State<MainDrawer> {
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
         child: Row(
           children: [
-            Image.asset('assets/app_logo_new.png',
-                width: 28, height: 28, cacheWidth: 100),
-            const SizedBox(width: 10),
-            Text('Stationery made simple',
-                style: TextStyle(
-                    color: MyTheme.medium_grey,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500)),
+            Container(
+              width: 46,
+              height: 46,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border:
+                    Border.all(color: MyTheme.accent_color.withOpacity(.12)),
+              ),
+              child: Image.asset('assets/app_logo_new.png',
+                  fit: BoxFit.contain, cacheWidth: 160),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('The Stationery Box',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: MyTheme.accent_color,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text('Your wholesale stationery partner',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: MyTheme.medium_grey,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty || parts.first.isEmpty) return 'U';
-    String first(String v) => String.fromCharCode(v.runes.first);
-    if (parts.length == 1) {
-      return String.fromCharCodes(parts.first.runes.take(2)).toUpperCase();
-    }
-    return '${first(parts.first)}${first(parts.last)}'.toUpperCase();
-  }
 }

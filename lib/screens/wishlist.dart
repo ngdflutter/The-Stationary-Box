@@ -1,4 +1,6 @@
 import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:flutter/foundation.dart' show setEquals;
+import 'package:active_ecommerce_flutter/helpers/wishlist_store.dart';
 import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
@@ -33,12 +35,28 @@ class _WishlistState extends State<Wishlist> {
     }
 
     super.initState();
+    WishlistStore.likedIds.addListener(_onWishlistChanged);
   }
 
   @override
   void dispose() {
+    WishlistStore.likedIds.removeListener(_onWishlistChanged);
     _mainScrollController.dispose();
     super.dispose();
+  }
+
+  Set<int> _listedProductIds() => {
+        for (final item in _wishlistItems)
+          if (item.product?.id is int) item.product!.id as int,
+      };
+
+  /// Liked or unliked on another screen: reload so this list matches.
+  void _onWishlistChanged() {
+    if (!mounted || _wishlistInit) return;
+    if (!setEquals(_listedProductIds(), WishlistStore.likedIds.value)) {
+      reset();
+      fetchWishlistItems();
+    }
   }
 
   bool _loadFailed = false;
@@ -57,6 +75,8 @@ class _WishlistState extends State<Wishlist> {
       _loadFailed = true;
     } else {
       _wishlistItems.addAll(wishlistResponse.wishlist_items ?? []);
+      // This list is the freshest copy: share it with every screen.
+      WishlistStore.likedIds.value = _listedProductIds();
     }
     _wishlistInit = false;
     setState(() {});
@@ -82,6 +102,7 @@ class _WishlistState extends State<Wishlist> {
   Future<void> _onPressRemove(index) async {
     if (_removingWishlistId != null) return;
     var wishlist_id = _wishlistItems[index].id;
+    final productId = _wishlistItems[index].product?.id;
     setState(() => _removingWishlistId = wishlist_id);
 
     dynamic wishlistDeleteResponse;
@@ -106,6 +127,7 @@ class _WishlistState extends State<Wishlist> {
     if (wishlistDeleteResponse.result == true) {
       setState(() =>
           _wishlistItems.removeWhere((item) => item.id == wishlist_id));
+      WishlistStore.set(productId, false);
       ToastComponent.showDialog(
           wishlistDeleteResponse.message ?? 'Removed from wishlist', context,
           gravity: ToastGravity.TOP, duration: Toast.LENGTH_SHORT);

@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
+import 'package:active_ecommerce_flutter/helpers/wishlist_store.dart';
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:active_ecommerce_flutter/screens/product_details.dart';
@@ -35,8 +36,16 @@ class ProductCard extends StatefulWidget {
 }
 
 class _ProductCardState extends State<ProductCard> {
-  bool _isWishlisted = false;
+  // Liked or not comes from the shared WishlistStore, so the heart matches
+  // the product page and the Wishlist screen.
+  bool get _isWishlisted => WishlistStore.contains(widget.id);
   bool _wishlistBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.showWishlistButton) WishlistStore.ensureLoaded();
+  }
 
   Future<void> _toggleWishlist() async {
     if (_wishlistBusy) return;
@@ -52,14 +61,13 @@ class _ProductCardState extends State<ProductCard> {
 
     setState(() => _wishlistBusy = true);
     try {
-      final response = _isWishlisted
+      final wasLiked = _isWishlisted;
+      final response = wasLiked
           ? await WishListRepository().remove(product_id: widget.id)
           : await WishListRepository().add(product_id: widget.id);
+      WishlistStore.set(widget.id, response.is_in_wishlist ?? !wasLiked);
       if (!mounted) return;
-      setState(() {
-        _isWishlisted = response.is_in_wishlist ?? !_isWishlisted;
-        _wishlistBusy = false;
-      });
+      setState(() => _wishlistBusy = false);
       if (response.message?.isNotEmpty == true) {
         ToastComponent.showDialog(
           response.message!,
@@ -189,12 +197,17 @@ class _ProductCardState extends State<ProductCard> {
                                             color: MyTheme.accent_color,
                                           ),
                                         )
-                                      : Icon(
-                                          _isWishlisted
-                                              ? Icons.favorite_rounded
-                                              : Icons.favorite_border_rounded,
-                                          color: MyTheme.accent_color,
-                                          size: 5.w,
+                                      : ValueListenableBuilder<Set<int>>(
+                                          valueListenable:
+                                              WishlistStore.likedIds,
+                                          builder: (context, _, __) => Icon(
+                                            _isWishlisted
+                                                ? Icons.favorite_rounded
+                                                : Icons
+                                                    .favorite_border_rounded,
+                                            color: MyTheme.accent_color,
+                                            size: 5.w,
+                                          ),
                                         ),
                                 ),
                               ),

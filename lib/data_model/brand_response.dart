@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/helpers/html_entities.dart';
 // To parse this JSON data, do
 //
 //     final brandResponse = brandResponseFromJson(jsonString);
@@ -51,7 +52,7 @@ class Brands {
   BrandsLinks? links;
 
   factory Brands.fromJson(Map<String, dynamic> json) => Brands(
-        name: json["name"],
+        name: decodeHtmlEntities(json["name"]),
         id: json["id"],
         logo: json["logo"],
         links: BrandsLinks.fromJson(json["links"]),

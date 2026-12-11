@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
+import 'package:active_ecommerce_flutter/ui_elements/add_address_button.dart';
 import 'package:active_ecommerce_flutter/screens/checkout.dart';
 
 import 'package:flutter/gestures.dart';
@@ -25,8 +26,14 @@ import '../l10n/app_localizations.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
 class Address extends StatefulWidget {
-  Address({Key? key, this.from_shipping_info = false}) : super(key: key);
+  Address(
+      {Key? key, this.from_shipping_info = false, this.openAddForm = false})
+      : super(key: key);
   bool from_shipping_info;
+
+  /// Opens the add-address form straight away and returns to the previous
+  /// screen when it closes (used by checkout's "Add a new address").
+  final bool openAddForm;
   @override
   _AddressState createState() => _AddressState();
 }
@@ -71,6 +78,14 @@ class _AddressState extends State<Address> {
   void initState() {
     // TODO: implement initState
     super.initState();
+    if (widget.openAddForm) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await buildShowAddFormDialog(context);
+        // Saved or closed: go straight back to checkout.
+        if (mounted) Navigator.of(context).maybePop(true);
+      });
+    }
 
     if (is_logged_in.$ == true) {
       fetchAll();
@@ -741,27 +756,6 @@ class _AddressState extends State<Address> {
                 Padding(
                   padding: EdgeInsets.fromLTRB(4.w, 2.h, 4.w, 0),
                   child: buildAddressList(),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(4.w, 1.5.h, 4.w, 3.h),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => buildShowAddFormDialog(context),
-                      icon: Icon(Icons.add_location_alt_outlined,
-                          color: MyTheme.accent_color),
-                      label: Text('Add a new address',
-                          style: TextStyle(fontSize: 15.sp)),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: MyTheme.accent_color,
-                        side: BorderSide(
-                            color: MyTheme.accent_color.withOpacity(.3)),
-                        padding: EdgeInsets.symmetric(vertical: 1.6.h),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
-                      ),
-                    ),
-                  ),
                 ),
                 SizedBox(height: 2.h),
               ]))
@@ -2364,16 +2358,34 @@ class _AddressState extends State<Address> {
     );
   }
 
+  // "Add a new address" is pinned here so it is always visible, however
+  // many addresses there are.
   Widget buildBottomAppBar(BuildContext context) {
-    if (!widget.from_shipping_info) return const SizedBox.shrink();
+    final addButton =
+        AddAddressButton(onPressed: () => buildShowAddFormDialog(context));
+    if (!widget.from_shipping_info) {
+      return SafeArea(
+        top: false,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(4.w, 1.2.h, 4.w, 1.2.h),
+          decoration: _bottomBarDecoration(),
+          child: addButton,
+        ),
+      );
+    }
 
     return SafeArea(
       top: false,
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(4.w, 1.2.h, 4.w, 1.2.h),
-        color: MyTheme.soft_accent_color,
-        child: SizedBox(
+        decoration: _bottomBarDecoration(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            addButton,
+            SizedBox(height: 1.h),
+            SizedBox(
           height: (7.h).clamp(48.0, 60.0).toDouble(),
           child: ElevatedButton.icon(
             onPressed: () => Navigator.of(context).pop(),
@@ -2393,7 +2405,20 @@ class _AddressState extends State<Address> {
             ),
           ),
         ),
+          ],
+        ),
       ),
     );
   }
+
+  BoxDecoration _bottomBarDecoration() => BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: MyTheme.accent_color.withOpacity(.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      );
 }

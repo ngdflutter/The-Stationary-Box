@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
+import 'package:active_ecommerce_flutter/helpers/catalog_availability.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
 import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:flutter/material.dart';
@@ -49,7 +50,9 @@ class _CategoryListState extends State<CategoryList> {
         ? await CategoryRepository().getTopCategories()
         : await CategoryRepository()
             .getCategories(parent_id: widget.parent_category_id);
-    return response.categories ?? [];
+    // Hide categories with no products.
+    return CatalogAvailability.categoriesWithProducts(
+        response.categories ?? [], (c) => c.id);
   }
 
   Future<void> _reload() {

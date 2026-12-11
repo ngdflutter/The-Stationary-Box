@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/helpers/html_entities.dart';
 // To parse this JSON data, do
 //
 //     final productMiniResponse = productMiniResponseFromJson(jsonString);
@@ -65,7 +66,7 @@ class Product {
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
         id: json["id"],
-        name: json["name"],
+        name: decodeHtmlEntities(json["name"]),
         thumbnail_image: json["thumbnail_image"],
         main_price: json["main_price"],
         stroked_price: json["stroked_price"],

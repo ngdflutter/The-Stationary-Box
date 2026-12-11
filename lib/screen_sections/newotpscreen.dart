@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:active_ecommerce_flutter/ui_elements/white_status_bar.dart';
 
 import 'package:active_ecommerce_flutter/custom/toast_component.dart';
 import 'package:active_ecommerce_flutter/helpers/auth_helper.dart';
@@ -222,7 +223,7 @@ class _NewOtpScreenState extends State<NewOtpScreen> {
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: kWhiteStatusBar,
         child: Scaffold(
           backgroundColor: const Color(0xfff4f6fb),
           body: GestureDetector(

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:active_ecommerce_flutter/ui_elements/white_status_bar.dart';
 
 import 'package:active_ecommerce_flutter/other_config.dart';
 import 'package:active_ecommerce_flutter/repositories/signupotp_repository.dart';
@@ -100,8 +101,8 @@ main() async {
     fetch_user();
   });
 
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
+  // White status bar with dark icons from the very first frame.
+  SystemChrome.setSystemUIOverlayStyle(kWhiteStatusBar.copyWith(
     systemNavigationBarDividerColor: Colors.transparent,
   ));
 
@@ -213,7 +214,8 @@ class _MyAppState extends State<MyApp> {
         ],
         child: Consumer<LocaleProvider>(builder: (context, provider, snapshot) {
           return MaterialApp(
-            builder: OneContext().builder,
+            builder: (context, child) =>
+                WhiteStatusBar(child: OneContext().builder(context, child)),
             navigatorKey: OneContext().navigator.key,
             title: AppConfig.app_name,
             debugShowCheckedModeBanner: false,
@@ -224,6 +226,7 @@ class _MyAppState extends State<MyApp> {
               // Individual AppBars can still override this when needed.
               appBarTheme: const AppBarTheme(
                 surfaceTintColor: Colors.transparent,
+                systemOverlayStyle: kWhiteStatusBar,
               ),
               splashFactory: NoSplash.splashFactory,
               splashColor: Colors.transparent,

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:active_ecommerce_flutter/helpers/order_filters.dart';
 import 'package:active_ecommerce_flutter/repositories/orderdelete_repository.dart';
 import 'package:active_ecommerce_flutter/ui_elements/load_error_view.dart';
 import 'package:active_ecommerce_flutter/screens/cart.dart';
@@ -65,11 +68,22 @@ class _OrderListState extends State<OrderList> {
   List<DeliveryStatus> _deliveryStatusList =
       DeliveryStatus.getDeliveryStatusList();
 
+  /// Payment / Delivery status filters at the top of the list. Hidden for
+  /// now; with them hidden every order is listed (both filters stay "All").
+  static const bool _showStatusFilters = false;
+
   PaymentStatus? _selectedPaymentStatus;
   DeliveryStatus? _selectedDeliveryStatus;
 
   List<DropdownMenuItem<PaymentStatus>>? _dropdownPaymentStatusItems;
   List<DropdownMenuItem<DeliveryStatus>>? _dropdownDeliveryStatusItems;
+
+  // Sort / date / amount / payment / order-number filters, applied in the
+  // app (see helpers/order_filters.dart).
+  OrderFilters _filters = const OrderFilters();
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  bool _loadingAll = false;
 
   //------------------------------------
   List<dynamic> _orderList = [];
@@ -115,7 +129,8 @@ class _OrderListState extends State<OrderList> {
 
   @override
   void dispose() {
-    // TODO: implement dispose
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     _scrollController.dispose();
     _xcrollController.dispose();
     super.dispose();
@@ -179,6 +194,8 @@ class _OrderListState extends State<OrderList> {
     }
     setState(() {});
     await fetchData();
+    // Filters that need every order: load the rest again after a refresh.
+    if (_filters.needsAllOrders) _loadAllPages();
   }
 
   Future<void> fetchData() async {
@@ -207,6 +224,302 @@ class _OrderListState extends State<OrderList> {
     _isInitial = false;
     _showLoadingContainer = false;
     setState(() {});
+  }
+
+  //---------------------------------------- filters
+
+  void _setFilters(OrderFilters filters) {
+    setState(() => _filters = filters);
+    if (filters.needsAllOrders) _loadAllPages();
+  }
+
+  /// Date, amount and sort filters need every order, not just the pages
+  /// scrolled to so far.
+  Future<void> _loadAllPages() async {
+    if (_loadingAll) return;
+    _loadingAll = true;
+    final generation = _generation;
+    if (mounted) setState(() {});
+    try {
+      for (var guard = 0; guard < 50; guard++) {
+        if (!mounted || generation != _generation || _loadFailed) break;
+        if (_isLoading) {
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          continue;
+        }
+        if (_isInitial) {
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          continue;
+        }
+        if (_orderList.length >= _totalData) break;
+        _page++;
+        await fetchData();
+      }
+    } finally {
+      _loadingAll = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _setFilters(_filters.copyWith(search: value));
+    });
+    setState(() {}); // show / hide the clear button
+  }
+
+  void _clearFilters() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() => _filters = const OrderFilters());
+  }
+
+  List<DropdownMenuItem<T>> _options<T>(
+          List<T> values, String Function(T) label) =>
+      [for (final v in values) DropdownMenuItem<T>(value: v, child: Text(label(v)))];
+
+  Widget _buildFilterBar() {
+    final f = _filters;
+    final shown = _filters.apply(_orderList).length;
+    return Container(
+      color: const Color(0xfff7f8fc),
+      padding: EdgeInsets.fromLTRB(4.w, 1.2.h, 4.w, .4.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 46,
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              style: TextStyle(color: MyTheme.font_grey, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'Search by order number',
+                hintStyle: TextStyle(color: MyTheme.medium_grey, fontSize: 14),
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: MyTheme.medium_grey, size: 21),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: Icon(Icons.close_rounded,
+                            color: MyTheme.medium_grey, size: 19),
+                        onPressed: () {
+                          _searchController.clear();
+                          _onSearchChanged('');
+                        },
+                      ),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: EdgeInsets.zero,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(
+                      color: MyTheme.accent_color.withOpacity(.12)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(
+                      color: MyTheme.accent_color.withOpacity(.12)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: MyTheme.accent_color),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Sort, Date and Amount share the row equally: always all visible,
+          // no sideways scrolling.
+          Row(
+            children: [
+              Expanded(
+                child: _filterChip(
+                  icon: Icons.swap_vert_rounded,
+                  label: _shortSortLabel(f.sort),
+                  active: f.sort != OrderSort.newest,
+                  onTap: () => _showStatusSheet<OrderSort>(
+                    icon: Icons.swap_vert_rounded,
+                    title: 'Sort orders',
+                    subtitle: 'Choose how your orders are listed',
+                    selectedValue: f.sort,
+                    items: _options(OrderSort.values, OrderFilters.sortLabel),
+                    onChanged: (v) => _setFilters(_filters.copyWith(sort: v)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _filterChip(
+                  icon: Icons.calendar_today_outlined,
+                  label: _shortDateLabel(f.dateRange),
+                  active: f.dateRange != OrderDateRange.all,
+                  onTap: () => _showStatusSheet<OrderDateRange>(
+                    icon: Icons.calendar_today_outlined,
+                    title: 'Order date',
+                    subtitle: 'Show orders placed in this period',
+                    selectedValue: f.dateRange,
+                    items: _options(
+                        OrderDateRange.values, OrderFilters.dateLabel),
+                    onChanged: (v) =>
+                        _setFilters(_filters.copyWith(dateRange: v)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _filterChip(
+                  icon: Icons.currency_rupee_rounded,
+                  label: _shortAmountLabel(f.amountRange),
+                  active: f.amountRange != OrderAmountRange.any,
+                  onTap: () => _showStatusSheet<OrderAmountRange>(
+                    icon: Icons.currency_rupee_rounded,
+                    title: 'Order amount',
+                    subtitle: 'Show orders within this total',
+                    selectedValue: f.amountRange,
+                    items: _options(
+                        OrderAmountRange.values, OrderFilters.amountLabel),
+                    onChanged: (v) =>
+                        _setFilters(_filters.copyWith(amountRange: v)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (!f.isDefault && !_isInitial)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _loadingAll
+                          ? 'Looking through all your orders…'
+                          : f.narrows
+                              ? '$shown of $_totalData orders'
+                              : OrderFilters.sortLabel(f.sort),
+                      style: TextStyle(
+                          color: MyTheme.medium_grey, fontSize: 12.5),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _clearFilters,
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xffc0392b),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    label: const Text('Clear',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // Short chip labels so three chips fit side by side on small phones; the
+  // sheet shows the full wording.
+  String _shortSortLabel(OrderSort s) => switch (s) {
+        OrderSort.newest => 'Sort',
+        OrderSort.oldest => 'Oldest',
+        OrderSort.amountHigh => 'Price ↓',
+        OrderSort.amountLow => 'Price ↑',
+      };
+
+  String _shortDateLabel(OrderDateRange d) => switch (d) {
+        OrderDateRange.all => 'Date',
+        OrderDateRange.last7Days => '7 days',
+        OrderDateRange.last30Days => '30 days',
+        OrderDateRange.last3Months => '3 months',
+        OrderDateRange.thisYear => 'This year',
+      };
+
+  String _shortAmountLabel(OrderAmountRange a) => switch (a) {
+        OrderAmountRange.any => 'Amount',
+        OrderAmountRange.under1000 => '< ₹1K',
+        OrderAmountRange.from1000To5000 => '₹1K–5K',
+        OrderAmountRange.from5000To10000 => '₹5K–10K',
+        OrderAmountRange.above10000 => '> ₹10K',
+      };
+
+  Widget _filterChip({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    final fg = active ? Colors.white : MyTheme.accent_color;
+    return Material(
+      color: active ? MyTheme.accent_color : Colors.white,
+      shape: StadiumBorder(
+        side: BorderSide(
+            color: active
+                ? MyTheme.accent_color
+                : MyTheme.accent_color.withOpacity(.18)),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: fg),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: fg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600)),
+                ),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: fg),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoMatches() {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(4.w, 8.h, 4.w, 4.h),
+      children: [
+        const EmptyState(
+          icon: Icons.filter_alt_off_outlined,
+          title: 'No orders match these filters',
+          subtitle: 'Try a different date, amount or order number.',
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: _clearFilters,
+            icon: const Icon(Icons.close_rounded),
+            label: const Text('Clear filters'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: MyTheme.accent_color,
+              side: BorderSide(color: MyTheme.accent_color.withOpacity(.3)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   List<DropdownMenuItem<PaymentStatus>> buildDropdownPaymentStatusItems(
@@ -287,7 +600,10 @@ class _OrderListState extends State<OrderList> {
               appBar: buildAppBar(context),
               body: Column(
                 children: [
-                  buildBottomAppBar(context),
+                  // Payment / Delivery status filters are hidden for now;
+                  // set _showStatusFilters to true to bring them back.
+                  if (_showStatusFilters) buildBottomAppBar(context),
+                  _buildFilterBar(),
                   Expanded(
                     child: Stack(
                       children: [
@@ -456,6 +772,7 @@ class _OrderListState extends State<OrderList> {
     required T? selectedValue,
     required List<DropdownMenuItem<T>> items,
     required ValueChanged<T?> onChanged,
+    String subtitle = 'Choose a status to filter your orders',
   }) async {
     final selected = await showModalBottomSheet<T>(
       context: context,
@@ -507,7 +824,7 @@ class _OrderListState extends State<OrderList> {
                                 fontSize: 18.sp,
                                 fontWeight: FontWeight.w800)),
                         SizedBox(height: .3.h),
-                        Text('Choose a status to filter your orders',
+                        Text(subtitle,
                             style: TextStyle(
                                 color: MyTheme.medium_grey,
                                 fontSize: 12.5.sp)),
@@ -636,6 +953,10 @@ class _OrderListState extends State<OrderList> {
         },
       ));
     } else if (_orderList.length > 0) {
+      final visible = _filters.apply(_orderList);
+      if (visible.isEmpty && !_loadingAll && !_isLoading) {
+        return _buildNoMatches();
+      }
       return RefreshIndicator(
         color: MyTheme.accent_color,
         backgroundColor: Colors.white,
@@ -647,7 +968,7 @@ class _OrderListState extends State<OrderList> {
               parent: AlwaysScrollableScrollPhysics()),
           child: ListView.builder(
             padding: EdgeInsets.fromLTRB(4.w, 1.4.h, 4.w, 3.h),
-            itemCount: _orderList.length,
+            itemCount: visible.length,
             scrollDirection: Axis.vertical,
             physics: NeverScrollableScrollPhysics(),
             shrinkWrap: true,
@@ -659,11 +980,11 @@ class _OrderListState extends State<OrderList> {
                       Navigator.push(context,
                           MaterialPageRoute(builder: (context) {
                         return OrderDetails(
-                          id: _orderList[index].id,
+                          id: visible[index].id,
                         );
                       }));
                     },
-                    child: buildOrderListItemCard(index),
+                    child: buildOrderListItemCard(visible[index]),
                   ));
             },
           ),
@@ -702,8 +1023,7 @@ class _OrderListState extends State<OrderList> {
     );
   }
 
-  Widget buildOrderListItemCard(int index) {
-    final order = _orderList[index];
+  Widget buildOrderListItemCard(dynamic order) {
     final deliveryStatus = order.delivery_status_string?.toString() ?? '';
 
     return Container(

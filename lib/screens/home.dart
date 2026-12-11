@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
+import 'package:active_ecommerce_flutter/helpers/catalog_availability.dart';
 import 'dart:io';
 
 import 'package:active_ecommerce_flutter/my_theme.dart';
@@ -64,6 +65,11 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
   var _carouselImageList = [];
   var _featuredCategoryList = [];
   var _featuredProductList = [];
+
+  /// No product is marked "Featured" in the admin panel: show the same
+  /// products as "View all" (newest from /products/search) instead of an
+  /// empty section.
+  bool _showAllProducts = false;
   bool _isProductInitial = true;
   bool _isCategoryInitial = true;
   bool _isCarouselInitial = true;
@@ -147,10 +153,13 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     final generation = _generation;
     try {
       final categoryResponse = await HomePrefetch.featuredCategories();
+      // Hide categories with no products.
+      final withProducts = await CatalogAvailability.categoriesWithProducts(
+          (categoryResponse.categories ?? []).where((c) => c != null),
+          (c) => c!.id);
       if (!_isCurrent(generation)) return;
       setState(() {
-        _featuredCategoryList = List<dynamic>.from(
-            (categoryResponse.categories ?? []).where((c) => c != null));
+        _featuredCategoryList = List<dynamic>.from(withProducts);
         _isCategoryInitial = false;
         _categoryFailed = false;
       });
@@ -172,8 +181,17 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     _productFailed = false;
     if (mounted && page > 1) setState(() {}); // show the footer spinner
     try {
-      final productResponse = await HomePrefetch.featuredProducts(page);
+      var productResponse = _showAllProducts
+          ? await ProductRepository().getFilteredProducts(page: page)
+          : await HomePrefetch.featuredProducts(page);
       if (!_isCurrent(generation)) return;
+      if (page == 1 &&
+          !_showAllProducts &&
+          (productResponse.products ?? []).isEmpty) {
+        _showAllProducts = true;
+        productResponse = await ProductRepository().getFilteredProducts(page: 1);
+        if (!_isCurrent(generation)) return;
+      }
       final products = productResponse.products ?? [];
       setState(() {
         _featuredProductList.addAll(products);
@@ -214,6 +232,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
 
   void resetProductList() {
     _featuredProductList = [];
+    _showAllProducts = false;
     _isProductInitial = true;
     _isLoadingMoreProducts = false;
     _productFailed = false;
@@ -277,10 +296,9 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
     final double statusBarHeight = MediaQuery.of(context).padding.top;
     //print(MediaQuery.of(context).viewPadding.top);
 
-    return WillPopScope(
-      onWillPop: () async {
-        return widget.go_back == true;
-      },
+    // Back is handled by Main (Home is its first tab): side menu closes
+    // first, then the exit confirmation.
+    return KeyedSubtree(
       child: Directionality(
         textDirection:
             app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
@@ -595,24 +613,19 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
 
   buildHomeCategoriesgride(context) {
     if (_isCategoryInitial && _featuredCategoryList.length == 0) {
-      return Row(
-        children: [
-          Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: const EdgeInsets.only(right: 0.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-        ],
+      // Three placeholders sharing the available width: fixed widths
+      // ignored the page padding and overflowed on some phones.
+      return SizedBox(
+        height: 120.0,
+        child: Row(
+          children: [
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+            const SizedBox(width: 8),
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+            const SizedBox(width: 8),
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+          ],
+        ),
       );
     } else if (_featuredCategoryList.length > 0) {
       return GridView.builder(
@@ -798,24 +811,19 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
 
   buildHomeFeaturedCategories(context) {
     if (_isCategoryInitial && _featuredCategoryList.length == 0) {
-      return Row(
-        children: [
-          Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-          Padding(
-              padding: const EdgeInsets.only(right: 0.0),
-              child: ShimmerHelper().buildBasicShimmer(
-                  height: 120.0,
-                  width: (MediaQuery.of(context).size.width - 32) / 3)),
-        ],
+      // Three placeholders sharing the available width: fixed widths
+      // ignored the page padding and overflowed on some phones.
+      return SizedBox(
+        height: 120.0,
+        child: Row(
+          children: [
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+            const SizedBox(width: 8),
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+            const SizedBox(width: 8),
+            Expanded(child: ShimmerHelper().buildBasicShimmer()),
+          ],
+        ),
       );
     } else if (_featuredCategoryList.length > 0) {
       //snapshot.hasData
@@ -927,9 +935,10 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
       },
       {
         'label': 'WhatsApp',
-        'icon': Icons.chat_bubble_outline_rounded,
+        // The real WhatsApp logo (round, small WebP).
+        'image': 'assets/whatsapp_icon.webp',
         'iconColor': const Color(0xff075b35),
-        'iconBackground': const Color(0xffe2f4eb),
+        'iconBackground': Colors.transparent,
         'onTap': () => launch(
             'https://wa.me/919099003535?text=Hello,How can i help you?'),
       },
@@ -958,11 +967,19 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                       color: shortcut['iconBackground'] ?? const Color(0xfff1f1f9),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      shortcut['icon'] as IconData,
-                      color: shortcut['iconColor'] as Color,
-                      size: 7.w,
-                    ),
+                    child: shortcut['image'] != null
+                        ? Image.asset(
+                            shortcut['image'] as String,
+                            width: 14.w,
+                            height: 14.w,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.medium,
+                          )
+                        : Icon(
+                            shortcut['icon'] as IconData,
+                            color: shortcut['iconColor'] as Color,
+                            size: 7.w,
+                          ),
                   ),
                   SizedBox(height: 1.4.h),
                   FittedBox(
@@ -1164,7 +1181,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
                             Border.all(color: MyTheme.light_grey, width: 1)),
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
-                      child: Image.asset("assets/whatsappicon.png"),
+                      child: Image.asset("assets/whatsapp_icon.webp"),
                     )),
                 Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -1299,18 +1316,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
           ),
         ],
       ),
-      actions: [
-        IconButton(
-          icon: Icon(Icons.notifications_none_rounded,
-              color: MyTheme.font_grey, size: 6.w),
-          onPressed: () => ToastComponent.showDialog(
-            AppLocalizations.of(context)!.common_coming_soon,
-            context,
-            gravity: ToastGravity.CENTER,
-            duration: Toast.LENGTH_LONG,
-          ),
-        ),
-      ],
+      // Notifications bell hidden until notifications are available.
+      actions: const [SizedBox(width: 8)],
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:active_ecommerce_flutter/ui_elements/button_loader.dart';
 import 'package:active_ecommerce_flutter/ui_elements/app_network_image.dart';
 import 'package:active_ecommerce_flutter/repositories/businessseting_repository.dart';
@@ -25,7 +27,7 @@ class Cart extends StatefulWidget {
   _CartState createState() => _CartState();
 }
 
-class _CartState extends State<Cart> {
+class _CartState extends State<Cart> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _scaffoldKey = new GlobalKey<ScaffoldState>();
   ScrollController _mainScrollController = ScrollController();
   var _shopList = [];
@@ -45,6 +47,7 @@ class _CartState extends State<Cart> {
     print(user_id.$);
     print(user_name.$);*/
 
+    WidgetsBinding.instance.addObserver(this);
     if (is_logged_in.$ == true) {
       fetchData();
     }
@@ -52,8 +55,96 @@ class _CartState extends State<Cart> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // Leaving the cart right after changing a quantity: save it now.
+    if (_saveTimer?.isActive ?? false) _saveQuantities(quiet: true);
+    _saveTimer?.cancel();
     super.dispose();
     _mainScrollController.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // App sent to the background or closed: save a pending change now.
+    if (state != AppLifecycleState.resumed &&
+        (_saveTimer?.isActive ?? false)) {
+      _saveQuantities();
+    }
+  }
+
+  //---------------------------------------- saving quantities
+  //
+  // + and - used to change only the number on screen; the server kept the
+  // old quantity until "Update cart" was tapped, so leaving the cart lost the
+  // change. Now every change is saved to the server automatically, shortly
+  // after the last tap (a few quick taps become one request).
+
+  static const Duration _saveDelay = Duration(milliseconds: 600);
+  Timer? _saveTimer;
+  bool _saving = false;
+  bool _saveAgain = false;
+
+  /// '' (nothing to show), 'saving', 'saved' or 'failed'.
+  String _saveState = '';
+
+  void _scheduleSave() {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(_saveDelay, _saveQuantities);
+    if (_saveState != 'saving') _saveState = 'saving';
+  }
+
+  Future<void> _saveQuantities({bool quiet = false}) async {
+    _saveTimer?.cancel();
+    if (_saving) {
+      // A save is running: send the latest numbers once it finishes.
+      _saveAgain = true;
+      return;
+    }
+    final ids = <dynamic>[];
+    final quantities = <dynamic>[];
+    for (final shop in _shopList) {
+      for (final item in shop.cart_items) {
+        ids.add(item.id);
+        quantities.add(item.quantity);
+      }
+    }
+    if (ids.isEmpty) return;
+
+    _saving = true;
+    if (!quiet && mounted) setState(() => _saveState = 'saving');
+    String? error;
+    try {
+      final response = await CartRepository()
+          .getCartProcessResponse(ids.join(','), quantities.join(','));
+      if (response.result == false) {
+        error = response.message ?? 'Could not save the new quantity.';
+      }
+    } catch (e) {
+      debugPrint('Cart quantity save failed: $e');
+      error = 'Could not save the new quantity. Check your connection.';
+    }
+    _saving = false;
+
+    if (_saveAgain) {
+      _saveAgain = false;
+      return _saveQuantities(quiet: quiet);
+    }
+    if (quiet || !mounted) return;
+    setState(() => _saveState = error == null ? 'saved' : 'failed');
+    if (error != null) {
+      ToastComponent.showDialog(error, context,
+          gravity: ToastGravity.CENTER, duration: Toast.LENGTH_LONG);
+      // Show what the server really has.
+      await fetchData();
+    }
+  }
+
+  /// Sends a pending change before going to checkout.
+  Future<void> _flushPendingSave() async {
+    if (_saveTimer?.isActive ?? false) await _saveQuantities();
+    while (_saving) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
   }
 
   int minmumcartvalue = 2000;
@@ -64,6 +155,8 @@ class _CartState extends State<Cart> {
 
   /// Loads the cart. Items already on screen stay visible while it reloads.
   Future<void> fetchData() async {
+    // Don't let a reload bring back the old quantity of an unsaved change.
+    await _flushPendingSave();
     try {
       final cartResponseList =
           await CartRepository().getCartResponseList(user_id.$);
@@ -149,6 +242,7 @@ class _CartState extends State<Cart> {
       up = _shopList[seller_index].cart_items[item_index].quantity;
       _shopList[seller_index].cart_items[item_index].quantity =
           up + _shopList[seller_index].cart_items[item_index].lower_limit;
+      _scheduleSave();
       getSetCartTotal();
       setState(() {});
     } else {
@@ -167,7 +261,7 @@ class _CartState extends State<Cart> {
 
       _shopList[seller_index].cart_items[item_index].quantity =
           up - _shopList[seller_index].cart_items[item_index].lower_limit;
-      ;
+      _scheduleSave();
       getSetCartTotal();
       setState(() {});
     } else {
@@ -486,42 +580,27 @@ class _CartState extends State<Cart> {
                   ],
                 ),
               ),
-              Text('${_cartItemCount()} items',
-                  style:
-                      TextStyle(color: MyTheme.medium_grey, fontSize: 12.sp)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${_cartItemCount()} items',
+                      style: TextStyle(
+                          color: MyTheme.medium_grey, fontSize: 12.sp)),
+                  if (_saveState.isNotEmpty) ...[
+                    SizedBox(height: .4.h),
+                    _buildSaveStatus(),
+                  ],
+                ],
+              ),
             ],
           ),
           SizedBox(height: 1.5.h),
           Row(
             children: [
+              // Quantities save by themselves, so there is no "Update cart"
+              // button any more.
               Expanded(
-                flex: 2,
-                child: OutlinedButton(
-                  onPressed:
-                      _shopList.isEmpty || _cartBusy != null ? null : onPressUpdate,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: Size(0, 6.5.h),
-                    foregroundColor: MyTheme.accent_color,
-                    side: BorderSide(
-                        color: MyTheme.accent_color.withOpacity(.25)),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: LoadingSwap(
-                    loading: _cartBusy == 'update',
-                    color: MyTheme.accent_color,
-                    child: Text(
-                      AppLocalizations.of(context)!.cart_screen_update_cart,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 12.sp, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: 3.w),
-              Expanded(
-                flex: 3,
                 child: ElevatedButton.icon(
                   onPressed: _shopList.isEmpty || _cartBusy != null
                       ? null
@@ -554,6 +633,25 @@ class _CartState extends State<Cart> {
     );
   }
 
+  Widget _buildSaveStatus() {
+    final (IconData icon, String text, Color color) = switch (_saveState) {
+      'saving' => (Icons.sync_rounded, 'Saving…', MyTheme.medium_grey),
+      'failed' => (Icons.error_outline_rounded, 'Not saved',
+          const Color(0xffc0392b)),
+      _ => (Icons.check_circle_rounded, 'Saved', const Color(0xff1e8e3e)),
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: color),
+        const SizedBox(width: 3),
+        Text(text,
+            style: TextStyle(
+                color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+
   int _cartItemCount() {
     var count = 0;
     for (final shop in _shopList) {
@@ -565,6 +663,8 @@ class _CartState extends State<Cart> {
   }
 
   Future<void> _handleCheckout() async {
+    await _flushPendingSave();
+    if (!mounted) return;
     final everySellerMeetsMinimum = List.generate(
       _shopList.length,
       (index) => partialTotal(index) >= minmumcartvalue,

@@ -1,4 +1,5 @@
 import 'package:active_ecommerce_flutter/helpers/shared_value_helper.dart';
+import 'package:active_ecommerce_flutter/helpers/wishlist_store.dart';
 
 class AuthHelper {
   /// Saves the login returned by the sign-up OTP check (/auth/verifyLoginOtp).
@@ -63,6 +64,7 @@ class AuthHelper {
   }
 
   clearUserData() {
+      WishlistStore.clear();
 
       is_logged_in.$ = false;
       is_logged_in.save();

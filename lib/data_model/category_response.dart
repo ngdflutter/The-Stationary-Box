@@ -1,3 +1,4 @@
+import 'package:active_ecommerce_flutter/helpers/html_entities.dart';
 // To parse this JSON data, do
 //
 //     final categoryResponse = categoryResponseFromJson(jsonString);
@@ -55,7 +56,7 @@ class Category {
 
   factory Category.fromJson(Map<String, dynamic> json) => Category(
         id: json["id"],
-        name: json["name"],
+        name: decodeHtmlEntities(json["name"]),
         banner: json["banner"],
         icon: json["icon"],
         number_of_children: json["number_of_children"],

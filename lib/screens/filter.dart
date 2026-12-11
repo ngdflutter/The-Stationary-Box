@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:active_ecommerce_flutter/helpers/catalog_availability.dart';
 
 import 'package:active_ecommerce_flutter/my_theme.dart';
 import 'package:active_ecommerce_flutter/ui_elements/empty_state.dart';
@@ -153,10 +154,20 @@ class _FilterState extends State<Filter> {
 
   //----------------------------------------
 
+  /// Brands for the filter panel: the same list as the Brands tab (the
+  /// server's /filter/brands list is empty), only brands with products.
   fetchFilteredBrands() async {
     try {
-      var filteredBrandResponse = await BrandRepository().getFilterPageBrands();
-      _filterBrandList.addAll(filteredBrandResponse.brands ?? []);
+      var brands = <dynamic>[];
+      try {
+        brands = (await BrandRepository().getFilterPageBrands()).brands ?? [];
+      } catch (_) {}
+      if (brands.isEmpty) brands = await _loadAllBrands('');
+      await _showWhileChecking(
+        brands,
+        CatalogAvailability.brandPath,
+        (list) => _filterBrandList = list,
+      );
     } catch (e) {
       debugPrint('Filter brands failed: $e');
     }
@@ -168,12 +179,47 @@ class _FilterState extends State<Filter> {
     try {
       var filteredCategoriesResponse =
           await CategoryRepository().getFilterPageCategories();
-      _filterCategoryList.addAll(filteredCategoriesResponse.categories ?? []);
+      await _showWhileChecking(
+        filteredCategoriesResponse.categories ?? [],
+        CatalogAvailability.categoryPath,
+        (list) => _filterCategoryList = list,
+      );
     } catch (e) {
       debugPrint('Filter categories failed: $e');
     }
     _filteredCategoriesCalled = true;
     if (mounted) setState(() {});
+  }
+
+  /// Shows [items] straight away (minus ones already known to be empty),
+  /// then drops the empty ones once each has been checked.
+  Future<void> _showWhileChecking(List<dynamic> items,
+      String Function(dynamic id) pathOf, void Function(List<dynamic>) assign) async {
+    String? path(dynamic x) => x.id == null ? null : pathOf(x.id);
+    final quick = await CatalogAvailability.knownWithProducts(items, path);
+    if (!mounted) return;
+    setState(() => assign(List<dynamic>.of(quick)));
+    final checked = await CatalogAvailability.withProducts(items, path);
+    if (!mounted) return;
+    if (checked.length != quick.length) {
+      setState(() => assign(List<dynamic>.of(checked)));
+    }
+  }
+
+  /// Every brand, all pages (there are few).
+  Future<List<dynamic>> _loadAllBrands(String name) async {
+    final all = <dynamic>[];
+    for (var p = 1; p <= 30; p++) {
+      final response = await BrandRepository().getBrands(page: p, name: name);
+      final items = response.brands ?? [];
+      all.addAll(items);
+      final total = response.meta?.total ?? all.length;
+      final lastPage = response.meta?.lastPage;
+      if (items.isEmpty ||
+          all.length >= total ||
+          (lastPage != null && p >= lastPage)) break;
+    }
+    return all;
   }
 
   @override
@@ -241,11 +287,14 @@ class _FilterState extends State<Filter> {
     return _Page(items, response.meta?.total ?? items.length);
   }
 
+  /// All brands that have products, in one go. Empty brands are hidden, so
+  /// the server's pages can't be shown as they arrive: every page is read
+  /// (there are few brands) and checked, and the count shown is what's left.
   Future<_Page> _requestBrands(int page) async {
-    final response =
-        await BrandRepository().getBrands(page: page, name: _searchKey);
-    final items = response.brands ?? [];
-    return _Page(items, response.meta?.total ?? items.length);
+    final all = await _loadAllBrands(_searchKey);
+    final withProducts =
+        await CatalogAvailability.brandsWithProducts(all, (b) => b.id);
+    return _Page(withProducts, withProducts.length);
   }
 
   Future<_Page> _requestShops(int page) async {
@@ -450,9 +499,12 @@ class _FilterState extends State<Filter> {
             ? Icons.storefront_outlined
             : Icons.inventory_2_outlined;
 
+    // Every control fills the row's full height (they used to shrink to
+    // their text and look thin).
     return SizedBox(
-      height: 5.6.h,
+      height: 44,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             flex: productMode ? 1 : 3,
@@ -505,15 +557,19 @@ class _FilterState extends State<Filter> {
             SizedBox(width: 3.w),
             Expanded(
               flex: 2,
-              child: Text(
-                _resultSummary(_current, _mode == 'brands' ? 'brand' : 'seller'),
-                textAlign: TextAlign.end,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: MyTheme.medium_grey,
-                  fontSize: 12.5.sp,
-                  fontWeight: FontWeight.w600,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  _resultSummary(
+                      _current, _mode == 'brands' ? 'brand' : 'seller'),
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: MyTheme.medium_grey,
+                    fontSize: 12.5.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -543,14 +599,14 @@ class _FilterState extends State<Filter> {
   }) {
     return Material(
       color: highlighted ? MyTheme.soft_accent_color : Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 2.5.w),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: highlighted
                   ? MyTheme.accent_color.withOpacity(.25)
@@ -1228,6 +1284,18 @@ class _FilterState extends State<Filter> {
     );
   }
 
+  Widget _buildFilterListLoading() => Padding(
+        padding: EdgeInsets.symmetric(vertical: 2.h),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+                strokeWidth: 2.4, color: MyTheme.accent_color),
+          ),
+        ),
+      );
+
   buildFilterDrawer() {
     return Directionality(
       textDirection: app_language_rtl.$ ? TextDirection.rtl : TextDirection.ltr,
@@ -1315,7 +1383,10 @@ class _FilterState extends State<Filter> {
                       _buildFilterSectionTitle(
                           'Categories', Icons.category_outlined,
                           count: _selectedCategories.length),
-                      _filterCategoryList.isEmpty
+                      !_filteredCategoriesCalled &&
+                              _filterCategoryList.isEmpty
+                          ? _buildFilterListLoading()
+                          : _filterCategoryList.isEmpty
                           ? EmptyState(
                               compact: true,
                               icon: Icons.category_outlined,
@@ -1325,7 +1396,9 @@ class _FilterState extends State<Filter> {
                       SizedBox(height: 1.h),
                       _buildFilterSectionTitle('Brands', Icons.sell_outlined,
                           count: _selectedBrands.length),
-                      _filterBrandList.isEmpty
+                      !_filteredBrandsCalled && _filterBrandList.isEmpty
+                          ? _buildFilterListLoading()
+                          : _filterBrandList.isEmpty
                           ? EmptyState(
                               compact: true,
                               icon: Icons.sell_outlined,
