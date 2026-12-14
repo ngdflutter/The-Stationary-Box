@@ -1306,7 +1306,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'THE STATIONERY BOX',
+            'PATEL STATIONARY',
             style: TextStyle(
               color: MyTheme.accent_color,
               fontSize: 17.sp,

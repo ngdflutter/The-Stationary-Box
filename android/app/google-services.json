@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1049049656899:android:68bfeeff347df638e9aef6",
+        "mobilesdk_app_id": "1:1049049656899:android:45c781ccd92a1770e9aef6",
         "android_client_info": {
-          "package_name": "com.thestationerybox"
+          "package_name": "com.pss.patelstationarymart"
         }
       },
       "oauth_client": [],

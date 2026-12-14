@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>The Stationery Box uses your camera to take your profile photo.</string>
+	<string>Patel Stationary uses your camera to take your profile photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>The Stationery Box needs your photos to choose a profile photo.</string>
+	<string>Patel Stationary needs your photos to choose a profile photo.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Thestationarybox New</string>
+	<string>Patel Stationary</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +17,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>thestationarybox_new</string>
+	<string>Patel Stationary</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

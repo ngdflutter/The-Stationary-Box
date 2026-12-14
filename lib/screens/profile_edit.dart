@@ -148,7 +148,7 @@ class _ProfileEditState extends State<ProfileEdit> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Allow $what access'),
         content: Text(
-            'To set a profile photo, allow The Stationery Box to use your '
+            'To set a profile photo, allow Patel Stationary to use your '
             '$what in Settings.'),
         actions: [
           TextButton(

@@ -64,7 +64,7 @@ class ExitConfirmDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Are you sure you want to exit The Stationery Box? '
+                    'Are you sure you want to exit Patel Stationary? '
                     'Your cart and wishlist will be here when you come back.',
                     textAlign: TextAlign.center,
                     style: TextStyle(

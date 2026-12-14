@@ -422,7 +422,7 @@ class _MainDrawerState extends State<MainDrawer> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('The Stationery Box',
+                  Text('Patel Stationary',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

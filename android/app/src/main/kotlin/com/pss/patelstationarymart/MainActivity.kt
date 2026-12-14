@@ -1,4 +1,4 @@
-package com.thestationerybox
+package com.pss.patelstationarymart
 
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
